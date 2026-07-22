@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+</head>
+
+<body>
+  <section class="bc-section" id="section-board">
+    <h2 class="bc-section-title">Board</h2>
+
+    <div class="form-group">
+      <label class="form-label">Board Size</label>
+      <div class="dim-pair" data-path="board">
+        <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="width" placeholder="Width" />
+        <span class="dim-x">×</span>
+        <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="height" placeholder="Height" />
+        <span class="dim-unit">"</span>
+      </div>
+    </div>
+
+    <div class="readonly-field" data-show-if-equals="construction.panelType:gatefold">
+      <label class="form-label">Half-Panels</label>
+      <div class="readonly-value" id="board-half-panels">—</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Material</label>
+      <div class="btn-group" data-path="board.material">
+        <button type="button" class="btn-group-option" data-value="davey">Davey</button>
+        <button type="button" class="btn-group-option" data-value="plastic">Plastic</button>
+        <button type="button" class="btn-group-option" data-value="woodshop">Woodshop Component</button>
+      </div>
+    </div>
+
+    <div class="bc-subgroup" data-show-if-equals="board.material:davey">
+      <label class="form-label">Thickness</label>
+      <div class="btn-group" data-path="board.davey.thickness">
+        <button type="button" class="btn-group-option" data-value=".120">.120</button>
+        <button type="button" class="btn-group-option" data-value=".98">.98</button>
+        <button type="button" class="btn-group-option" data-value=".70">.70</button>
+        <button type="button" class="btn-group-option" data-value="padded">Padded</button>
+      </div>
+    </div>
+
+    <div class="bc-subgroup" data-show-if-equals="board.material:plastic">
+      <label class="form-label">Thickness</label>
+      <div class="btn-group" data-path="board.plastic.thickness">
+        <button type="button" class="btn-group-option" data-value=".120">.120</button>
+      </div>
+    </div>
+
+    <div class="bc-subgroup" data-show-if-equals="board.material:woodshop">
+      <div class="form-group">
+        <label class="form-label">Reveal</label>
+        <div class="measure-row">
+          <div class="btn-group" data-path="board.woodshop.revealMode">
+            <button type="button" class="btn-group-option" data-value="preset">Sailcloth Reveal 1"</button>
+            <button type="button" class="btn-group-option" data-value="custom">Custom</button>
+          </div>
+          <div class="measure-input-wrap" data-show-if-equals="board.woodshop.revealMode:custom">
+            <input type="number" step="0.01" min="0" class="form-input measure-input" id="board-woodshop-reveal-custom" />
+            <span class="measure-unit">"</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Sides</label>
+        <div class="btn-group" data-path="board.woodshop.sides">
+          <button type="button" class="btn-group-option" data-value="front-only">Front Only</button>
+          <button type="button" class="btn-group-option" data-value="front-back">Front &amp; Back</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</body>
+
+</html>

@@ -1,0 +1,67 @@
+/* .preview-pad is shared with construction-tab.css (loaded globally by the
+   shell, like every other stylesheet here) — not redefined here. */
+
+.cut-instructions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cut-empty {
+  font-size: var(--fontsize-body-sm);
+  color: var(--text-tertiary);
+  line-height: 1.5;
+}
+
+.cut-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--border-radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cut-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--fontsize-body-sm);
+}
+
+.cut-card-application {
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.cut-card-meta {
+  color: var(--text-tertiary);
+  text-align: right;
+}
+
+.cut-roll {
+  height: 40px;
+  border-radius: var(--border-radius-sm);
+  background: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.04) 0 8px, transparent 8px 16px);
+  border: 1px solid var(--border-subtle);
+  position: relative;
+  overflow: hidden;
+}
+
+.cut-region {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-right: 2px dashed rgba(0, 0, 0, 0.35);
+}
+
+.cut-region.pattern-sensitive {
+  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.4) 0 6px, transparent 6px 12px);
+}
+
+.cut-direction {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}

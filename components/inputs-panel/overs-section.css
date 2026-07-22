@@ -1,0 +1,8 @@
+.bc-overs-total {
+  font-size: var(--fontsize-body-sm);
+  color: var(--text-tertiary);
+}
+
+.bc-overs-total strong {
+  color: var(--text-primary);
+}

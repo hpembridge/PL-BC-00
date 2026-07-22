@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+</head>
+
+<body>
+  <div class="material-table-wrap">
+    <h3 class="material-table-title">Material Table</h3>
+    <div class="material-table-scroll">
+      <table class="material-table">
+        <thead>
+          <tr>
+            <th class="col-application">Application</th>
+            <th class="col-name">Material Name</th>
+            <th class="col-pattern">Pattern<br />Sensitive</th>
+            <th class="col-rollsize">Roll Size</th>
+            <th class="col-delete"></th>
+          </tr>
+        </thead>
+        <tbody id="material-table-body"></tbody>
+        <tfoot>
+          <tr class="material-table-add-row">
+            <td class="col-application">
+              <select class="form-select" id="material-add-application"></select>
+            </td>
+            <td class="col-name">
+              <input type="text" class="form-input" id="material-add-name" placeholder="Material name" />
+            </td>
+            <td class="col-pattern" style="text-align: center">
+              <input type="checkbox" id="material-add-pattern" />
+            </td>
+            <td class="col-rollsize">
+              <input type="number" min="0" class="form-input" id="material-add-rollsize" value="54" />
+            </td>
+            <td class="col-delete">
+              <button type="button" class="btn-secondary" id="material-add-btn">Add</button>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</body>
+
+</html>

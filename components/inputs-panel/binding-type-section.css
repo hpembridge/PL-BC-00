@@ -1,0 +1,85 @@
+.bc-section-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.icon-btn {
+  background: none;
+  border: none;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--text-tertiary);
+  padding: 4px 8px;
+}
+
+.icon-btn:hover { color: var(--text-primary); }
+
+/* ── Edit Job Details flyout ── */
+
+.flyout-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-panel);
+  z-index: 300;
+  display: flex;
+  justify-content: flex-end;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.flyout-overlay.open {
+  opacity: 1;
+  pointer-events: all;
+}
+
+.flyout-panel {
+  width: 380px;
+  max-width: 90vw;
+  height: 100vh;
+  background: var(--bg-surface);
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
+  transform: translateX(24px);
+  transition: transform 0.2s;
+  display: flex;
+  flex-direction: column;
+}
+
+.flyout-overlay.open .flyout-panel {
+  transform: translateX(0);
+}
+
+.flyout-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.flyout-title {
+  font-size: var(--fontsize-body-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+}
+
+.flyout-body {
+  flex: 1;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+}
+
+.flyout-footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}

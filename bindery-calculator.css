@@ -1,0 +1,231 @@
+/* ── Bindery Calculator — page shell ──
+   App shell is shared sidebar + a main column: topbar (breadcrumbs/search),
+   job header row (job number/name + Edit Job Details), then bc-shell, which
+   fills all remaining vertical space (no page scroll — html/body are locked
+   to the viewport). Within bc-shell, bc-inputs is the only thing that
+   scrolls; bc-rail doesn't need to (it's a short static nav), and the
+   preview panel scrolls only in its own tab body. */
+
+* , *::before, *::after { box-sizing: border-box; }
+
+:root {
+  /* Aliases expected by shared/components/sidebar-component.js's injected CSS. */
+  --r-sm: var(--border-radius-sm);
+  --r-md: var(--border-radius-md);
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--bg-page);
+  color: var(--text-primary);
+}
+
+body {
+  display: flex;
+  overflow: hidden;
+}
+
+/* Main column, alongside the shared sidebar (which inserts itself as
+   body's first child — see shared/components/sidebar-component.js).
+   min-height: 0 lets bc-shell's flex:1 below actually shrink/grow to fill
+   the remaining space instead of just sizing to its content. */
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ── Job header row — job number/name + Edit Job Details, above the
+   rail/inputs/preview group. Centered to the same width as the topbar. ── */
+.bc-job-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: var(--container-data);
+  width: 100%;
+  margin: 48px auto 0;
+  padding: 16px;
+  background-color: var(--bg-surface);
+}
+
+.job-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-primary);
+  font-size: var(--fontsize-heading-h6);
+}
+
+.job-title-row #bc-job-name {
+  font-weight: var(--font-weight-book);
+}
+
+/* Fills all remaining vertical space below the topbar/job header row —
+   flex:1 needs .main above to have a definite height, which it gets via
+   html/body's height:100%. */
+.bc-shell {
+  display: flex;
+  max-width: var(--container-data);
+  margin: 0 auto;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Rail + inputs. bc-inputs is the only thing that scrolls in here — bc-rail
+   has no overflow of its own, and this group just stretches to bc-shell's
+   full height (min-height: 0 lets bc-inputs' own overflow:auto do its job
+   instead of growing the group taller than its container). */
+.bc-main-group {
+  display: flex;
+  flex: 1.5;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ── Left rail ── */
+
+.bc-rail {
+  width: 220px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  padding: 0px 0;
+}
+
+.bc-rail-title {
+  font-size: var(--fontsize-body-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0 20px 12px;
+}
+
+.rail-link {
+  display: block;
+  padding: 10px 20px;
+  font-size: var(--fontsize-body-md);
+  color: var(--text-secondary);
+  text-decoration: none;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.rail-link:hover {
+  background: var(--interactive-bg-subtle);
+  color: var(--text-primary);
+}
+
+.rail-link.active {
+  color: var(--interactive-default);
+  border-left-color: var(--interactive-default);
+  background: var(--interactive-bg-subtle);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* ── Center panel — inputs ── */
+
+.bc-inputs {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 32px 48px 120px;
+}
+
+.bc-inputs-header {
+  margin-bottom: 28px;
+}
+
+.bc-section {
+  padding-bottom: 32px;
+  margin-bottom: 32px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.bc-section:last-child { border-bottom: none; }
+
+.bc-section-title {
+  font-size: var(--fontsize-heading-h6);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
+}
+
+.bc-section-intro {
+  font-size: var(--fontsize-body-md);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.bc-subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-tertiary);
+  border-radius: var(--border-radius-md);
+}
+
+/* ── Right preview panel ── */
+
+.bc-preview {
+  flex: 1;
+  flex-shrink: 0;
+  min-height: 0;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+}
+
+.bc-preview-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.bc-preview-tab {
+  flex: 1;
+  padding: 14px 16px;
+  border: none;
+  background: transparent;
+  font-size: var(--fontsize-body-md);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.bc-preview-tab:hover { color: var(--text-primary); }
+
+.bc-preview-tab.active {
+  color: var(--interactive-default);
+  border-bottom-color: var(--interactive-default);
+}
+
+.bc-preview-body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.bc-preview-panel { display: none; }
+.bc-preview-panel.active { display: block; }
+
+.bc-preview-footer {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}

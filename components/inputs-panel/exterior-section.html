@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+</head>
+
+<body>
+  <section class="bc-section" id="section-exterior">
+    <h2 class="bc-section-title">Exterior</h2>
+
+    <div class="form-group">
+      <label class="form-label">Exterior Material</label>
+      <select class="form-select material-select" data-path="exterior.materialId" data-application="Exterior Material"></select>
+    </div>
+
+    <div class="form-group pattern-direction" data-material-path="exterior.materialId" hidden>
+      <label class="form-label">Pattern Direction</label>
+      <div class="btn-group" data-path="exterior.patternDirection">
+        <button type="button" class="btn-group-option" data-value="height-from-width">Cut material height from roll width</button>
+        <button type="button" class="btn-group-option" data-value="width-from-width">Cut material width from roll width</button>
+      </div>
+    </div>
+
+    <label class="check-row" data-path="exterior.viscoreRequired">
+      <input type="checkbox" />
+      Viscore Required
+    </label>
+  </section>
+</body>
+
+</html>

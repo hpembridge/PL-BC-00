@@ -1,0 +1,3 @@
+/* Nothing interior-specific — checkbox-revealed subgroups, dim-pairs,
+   measurement fields, and material selects all use shared patterns.
+   .bc-section's flex gap already spaces each checkbox+subgroup block. */

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+</head>
+
+<body>
+  <section class="bc-section" id="section-binding-type">
+    <div class="bc-section-header-row">
+      <h2 class="bc-section-title">Binding Type</h2>
+    </div>
+    <!-- Edit Job Details now lives in the job header row at the top of the
+         page (bindery-calculator.html), in line with the job number/name.
+         The button keeps the same id so binding-type-section.js's listener
+         (wired below) still finds it regardless of where it lives in the DOM. -->
+    <p class="bc-section-intro">
+      Read from the job record. Corners, Tabs, and Slide Pocket materials default to what's
+      specced there, but can be overridden here — edits are local to this calculator and won't
+      write back to Job Maintenance.
+    </p>
+
+    <div class="readonly-field">
+      <label class="form-label">Corners</label>
+      <div class="readonly-value" id="bt-corners-value">—</div>
+    </div>
+    <div class="form-group" id="bt-corners-material-wrapper">
+      <label class="form-label">Corners Material</label>
+      <select class="form-select material-select" data-path="bindingType.cornersMaterialId" data-application="Corners"></select>
+    </div>
+
+    <div class="readonly-field">
+      <label class="form-label">Tabs</label>
+      <div class="readonly-value" id="bt-tabs-value">—</div>
+    </div>
+    <div class="form-group" id="bt-tabs-material-wrapper">
+      <label class="form-label">Tabs Material</label>
+      <select class="form-select material-select" data-path="bindingType.tabsMaterialId" data-application="Tabs"></select>
+    </div>
+
+    <!-- Corners/Tabs readonly-value text and material-wrapper visibility both
+         depend on present + wrapped — see renderDisplay() in the JS. -->
+
+
+    <div class="readonly-field">
+      <label class="form-label">Slide Pocket</label>
+      <div class="readonly-value" id="bt-slide-pocket-value">—</div>
+    </div>
+    <div class="form-group" id="bt-slide-pocket-material-wrapper">
+      <label class="form-label">Slide Pocket Material</label>
+      <select class="form-select material-select" data-path="bindingType.slidePocketMaterialId" data-application="Slide Pocket"></select>
+    </div>
+
+    <div class="readonly-field">
+      <label class="form-label">Rings</label>
+      <div class="readonly-value" id="bt-rings-value">—</div>
+    </div>
+
+    <div class="readonly-field">
+      <label class="form-label">Screwpost</label>
+      <div class="readonly-value" id="bt-screwpost-value">—</div>
+    </div>
+
+    <!-- Only shown when Screwpost is present and its style is "hidden" —
+         see renderDisplay() in the JS. Regular/bookcloth still affects the
+         calc; either way a material must also be specified, so this is also
+         an additional Material Table application (Application = "Hidden
+         Screwpost Material"), seeded from Job Maintenance like Corners/Tabs/
+         Slide Pocket. -->
+    <div class="bc-subgroup" id="bt-hidden-screwpost-subgroup" hidden>
+      <div class="readonly-field">
+        <label class="form-label">Menu Style</label>
+        <div class="readonly-value" id="bt-hidden-screwpost-menu-style-value">—</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Hidden Screwpost Material</label>
+        <select class="form-select material-select" data-path="bindingType.hiddenScrewpostMaterialId" data-application="Hidden Screwpost Material"></select>
+      </div>
+    </div>
+
+    <div class="readonly-field">
+      <label class="form-label">Cord</label>
+      <div class="readonly-value" id="bt-cord-value">—</div>
+    </div>
+  </section>
+
+  <!-- ── Edit Job Details flyout ──
+       Stands in for linking out to Job Maintenance — there's no real one in
+       this prototype, so it edits MOCK_PRODUCTION_CONFIG directly instead. -->
+  <div class="flyout-overlay" id="edit-job-flyout-overlay">
+    <div class="flyout-panel">
+      <div class="flyout-header">
+        <span class="flyout-title">Edit Job Details</span>
+        <button type="button" class="icon-btn" id="edit-job-flyout-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="flyout-body">
+        <p class="bc-section-intro">
+          Stands in for Job Maintenance in this prototype — edits here update the mock
+          production config the calculator reads from (job quantity, and everything in
+          Binding Type).
+        </p>
+
+        <div class="form-group" style="max-width: 160px">
+          <label class="form-label">Job Quantity</label>
+          <input type="number" min="0" step="1" class="form-input" id="flyout-job-quantity" />
+        </div>
+
+        <div>
+          <label class="check-row">
+            <input type="checkbox" id="flyout-corners-present" />
+            Corners Present
+          </label>
+          <div class="bc-subgroup" id="flyout-corners-fields" hidden>
+            <label class="check-row">
+              <input type="checkbox" id="flyout-corners-wrapped" />
+              Wrapped
+            </label>
+            <div class="form-group" style="max-width: 160px">
+              <label class="form-label">Corners Size</label>
+              <input type="text" class="form-input" id="flyout-corners-size" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="check-row">
+            <input type="checkbox" id="flyout-tabs-present" />
+            Tabs Present
+          </label>
+          <div class="bc-subgroup" id="flyout-tabs-fields" hidden>
+            <label class="check-row">
+              <input type="checkbox" id="flyout-tabs-wrapped" />
+              Wrapped
+            </label>
+            <div class="form-group" style="max-width: 160px">
+              <label class="form-label">Tabs Size</label>
+              <input type="text" class="form-input" id="flyout-tabs-size" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="check-row">
+            <input type="checkbox" id="flyout-slide-pocket-present" />
+            Slide Pocket Present
+          </label>
+          <div class="form-group">
+            <label class="form-label">Opening Position</label>
+            <div class="btn-group" id="flyout-slide-pocket-position">
+              <button type="button" class="btn-group-option" data-value="top">Top</button>
+              <button type="button" class="btn-group-option" data-value="side">Side</button>
+            </div>
+          </div>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="flyout-rings" />
+          Rings
+        </label>
+
+        <div>
+          <label class="check-row">
+            <input type="checkbox" id="flyout-screwpost-present" />
+            Screwpost Present
+          </label>
+          <div class="bc-subgroup" id="flyout-screwpost-fields" hidden>
+            <div class="form-group">
+              <label class="form-label">Style</label>
+              <div class="btn-group" id="flyout-screwpost-style">
+                <button type="button" class="btn-group-option" data-value="hidden">Hidden</button>
+                <button type="button" class="btn-group-option" data-value="exposed">Exposed</button>
+              </div>
+            </div>
+
+            <!-- Only relevant when style is "hidden" — the material itself
+                 (Hidden Screwpost Material) is edited via the dropdown in the
+                 main section, not here; this flyout only edits the
+                 regular/bookcloth choice, which still affects the calc. -->
+            <div class="form-group" id="flyout-hidden-screwpost-menu-style-wrapper" hidden>
+              <label class="form-label">Hidden Screwpost — Menu Style</label>
+              <div class="btn-group" id="flyout-menu-style">
+                <button type="button" class="btn-group-option" data-value="regular">Regular</button>
+                <button type="button" class="btn-group-option" data-value="bookcloth">Bookcloth</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="check-row">
+            <input type="checkbox" id="flyout-cord-present" />
+            Cord Present
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="flyout-cord-tube" />
+            Tube
+          </label>
+        </div>
+      </div>
+      <div class="flyout-footer">
+        <button type="button" class="btn-primary" id="edit-job-flyout-done">Done</button>
+      </div>
+    </div>
+  </div>
+</body>
+
+</html>

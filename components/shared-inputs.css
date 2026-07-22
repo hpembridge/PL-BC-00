@@ -1,0 +1,181 @@
+/* ── Shared input patterns ──
+   Reused across every input section: measurement inputs (default + Custom
+   override, and the W" x H" pair), single-select button groups, whole-row
+   checkboxes, and material dropdowns. See shared-inputs.js for the behavior
+   these classes are wired up to. */
+
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+
+.form-label {
+  font-size: var(--fontsize-body-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-secondary);
+}
+
+.form-input,
+.form-select {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--border-radius-sm);
+  padding: 8px 10px;
+  font-size: var(--fontsize-body-md);
+  font-family: var(--font-family-primary);
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+
+.form-input:focus,
+.form-select:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+.form-input:disabled {
+  background: var(--bg-muted);
+  color: var(--text-tertiary);
+  cursor: default;
+}
+
+.form-select { cursor: pointer; }
+
+.form-row { display: grid; gap: 16px; }
+.form-row-2 { grid-template-columns: 1fr 1fr; }
+.form-row-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+/* ── Whole-row checkbox ──
+   Clickable/tappable area is the entire row, not just the checkbox square. */
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  font-size: var(--fontsize-body-md);
+  color: var(--text-primary);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.check-row:hover {
+  background: var(--interactive-bg-subtle);
+  border-color: var(--interactive-default);
+}
+
+.check-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--interactive-default);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.check-row-sub {
+  display: block;
+  font-size: var(--fontsize-body-sm);
+  color: var(--text-tertiary);
+  font-weight: var(--font-weight-book);
+  margin-top: 2px;
+}
+
+/* ── Single-select button group ── */
+
+.btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn-group-option {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: var(--border-radius-sm);
+  padding: 8px 14px;
+  font-size: var(--fontsize-body-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.btn-group-option:hover { border-color: var(--interactive-default); }
+
+.btn-group-option.active {
+  background: var(--interactive-default);
+  border-color: var(--interactive-default);
+  color: var(--color-white);
+}
+
+/* ── Measurement input: default value (disabled) + Custom checkbox override ── */
+
+.measure-field { display: flex; flex-direction: column; gap: 6px; }
+
+.measure-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.measure-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.measure-input {
+  width: 90px;
+  padding-right: 22px;
+}
+
+/* Chrome/Safari/Firefox number-input spinners — hidden, this is a fixed-precision measurement field, not a generic counter */
+.measure-input::-webkit-outer-spin-button,
+.measure-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.measure-input[type="number"] { -moz-appearance: textfield; }
+
+.measure-unit {
+  position: absolute;
+  right: 10px;
+  font-size: var(--fontsize-body-md);
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.measure-custom-toggle {
+  padding: 6px 10px;
+  margin: 0;
+}
+
+/* ── Measurement input: W" x H" pair ── */
+
+.dim-pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dim-input { width: 90px; }
+
+.dim-x {
+  font-size: var(--fontsize-body-md);
+  color: var(--text-tertiary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* ── Read-only display field (Binding Type section) ── */
+
+.readonly-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.readonly-value {
+  font-size: var(--fontsize-body-md);
+  color: var(--text-primary);
+  padding: 8px 10px;
+  background: var(--bg-muted);
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-tertiary);
+}
+
+[hidden] { display: none !important; }
