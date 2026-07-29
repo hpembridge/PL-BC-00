@@ -174,11 +174,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-tertiary);
-  border-radius: var(--border-radius-md);
-  margin-top: 8px;
 }
 
 /* ── Right preview panel ── */

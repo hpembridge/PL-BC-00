@@ -1,0 +1,545 @@
+/* ── Cover Visualizer ──
+   Standalone experiment — visualizes the flat cover construction (board,
+   sailcloth reveal, liner, spine, wrapped panels/corners/tabs) described in
+   the Figma "Full Wrap Material Size" frame, driven by the same
+   mock-data.js / bindery-calculator.js state the rest of PL-BC-00 uses. */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  height: 100vh;
+  overflow: hidden;
+}
+
+.cv-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* ── Top bar ── */
+
+.cv-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-tertiary);
+  flex-shrink: 0;
+}
+
+.cv-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.cv-back-link {
+  font-size: var(--fontsize-body-sm);
+  color: var(--text-interactive);
+  text-decoration: none;
+}
+
+.cv-back-link:hover {
+  text-decoration: underline;
+}
+
+.cv-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cv-title-tag {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent-strong);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-default);
+  border-radius: var(--border-radius-full);
+  padding: 2px 8px;
+}
+
+.cv-job-label {
+  font-size: var(--fontsize-body-sm);
+  color: var(--text-tertiary);
+}
+
+/* ── Body layout ── */
+
+.cv-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.cv-sidebar {
+  width: 350px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--bg-surface);
+}
+
+.cv-sidebar-left {
+  border-right: 1px solid var(--border-tertiary);
+}
+
+.cv-sidebar-right {
+  border-left: 1px solid var(--border-tertiary);
+}
+
+.cv-panel {
+  border: 1px solid var(--border-tertiary);
+  border-radius: var(--border-radius-md);
+  overflow: hidden;
+}
+
+.cv-panel-header {
+  font-size: var(--fontsize-body-sm);
+  font-weight: 600;
+  padding: 8px 12px;
+  background: var(--bg-muted);
+  border-bottom: 1px solid var(--border-tertiary);
+}
+
+/* ── Layers list ── */
+
+.cv-layers-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border-tertiary);
+  font-size: var(--fontsize-body-sm);
+  cursor: pointer;
+}
+
+.cv-layer-row:last-child {
+  border-bottom: none;
+}
+
+.cv-layer-row:hover {
+  background: var(--interactive-bg-subtle);
+}
+
+.cv-layer-row input[type="checkbox"] {
+  accent-color: var(--interactive-default);
+  cursor: pointer;
+}
+
+.cv-layer-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--border-default);
+  flex-shrink: 0;
+}
+
+.cv-layer-color-input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border-default);
+  border-radius: 5px;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.cv-layer-color-input::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+.cv-layer-color-input::-webkit-color-swatch {
+  border: none;
+  border-radius: 3px;
+}
+
+.cv-layer-name {
+  flex: 1;
+}
+
+.cv-layer-note {
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+
+/* ── Held By (Corners / Tabs) toggle ── */
+
+.cv-heldby-row {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-tertiary);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Same "single-select button group" pattern as the rest of the Bindery
+   Calculator (components/shared-inputs.css) — reused here verbatim so
+   count/mode pickers look consistent with the real tool. */
+.btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn-group-option {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: var(--border-radius-sm);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.btn-group-option:hover {
+  border-color: var(--interactive-default);
+}
+
+.btn-group-option.active {
+  background: var(--interactive-default);
+  border-color: var(--interactive-default);
+  color: var(--color-white);
+}
+
+/* ── Read-only display field (e.g. the derived Liner/Center indicator) ── */
+
+.readonly-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.readonly-value {
+  font-size: 12px;
+  color: var(--text-primary);
+  padding: 6px 10px;
+  background: var(--bg-muted);
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-tertiary);
+  width: fit-content;
+}
+
+/* ── Variables readout ── */
+
+.cv-vars-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-var-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-tertiary);
+  font-size: var(--fontsize-body-sm);
+}
+
+.cv-var-row:last-child {
+  border-bottom: none;
+}
+
+.cv-var-name {
+  color: var(--text-tertiary);
+}
+
+.cv-var-value {
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.cv-var-value .cv-var-px {
+  color: var(--text-tertiary);
+  font-size: 10px;
+}
+
+.cv-var-input-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cv-number-input {
+  width: 60px;
+  font-family: var(--font-family-mono);
+  font-size: 12px;
+  padding: 3px 6px;
+  border: 1px solid var(--border-tertiary);
+  border-radius: var(--border-radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.cv-number-input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+.cv-var-unit {
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+
+/* ── Board Material panel ── */
+
+.cv-board-material {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  gap: 10px;
+}
+
+/* Materials / Insert Sizes: one stacked row per panel — label, input, chain
+   — rather than a fixed two-column Front/Back layout, so it generalizes to
+   however many panels the job has (Front/Back, or Interior Left/Center/Right). */
+.cv-board-material-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cv-board-material-row .cv-number-input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.cv-board-material-row .cv-var-unit {
+  flex-shrink: 0;
+}
+
+.cv-board-material-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-tertiary);
+  width: 84px;
+  flex-shrink: 0;
+}
+
+.cv-select {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  padding: 5px 6px;
+  border: 1px solid var(--border-tertiary);
+  border-radius: var(--border-radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.cv-select:focus {
+  outline: none;
+  border-color: var(--border-focus);
+}
+
+.cv-chain-btn {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border-tertiary);
+  background: var(--bg-surface);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  margin-bottom: 1px;
+}
+
+.cv-chain-btn:hover {
+  background: var(--interactive-bg-subtle);
+}
+
+.cv-chain-btn.linked {
+  color: var(--interactive-default);
+  border-color: var(--interactive-default);
+  background: var(--interactive-bg-subtle);
+}
+
+.cv-board-material-reveal-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cv-board-material-reveal {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.cv-board-material-reveal .cv-number-input {
+  width: 52px;
+}
+
+.cv-board-material-note {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-style: italic;
+}
+
+/* ── Stage viewport ── */
+
+.cv-stage-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-page);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.cv-zoom-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-tertiary);
+  border-radius: var(--border-radius-full);
+  padding: 4px 6px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
+}
+
+.cv-zoom-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border-tertiary);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cv-zoom-btn:hover {
+  background: var(--interactive-bg-subtle);
+}
+
+.cv-zoom-reset {
+  width: auto;
+  border-radius: var(--border-radius-full);
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.cv-zoom-label {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  width: 38px;
+  text-align: center;
+}
+
+.cv-stage-scroll {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px;
+}
+
+#cv-stage-scale {
+  transform-origin: top center;
+  flex-shrink: 0;
+}
+
+#cv-stage {
+  position: relative;
+
+}
+
+/* ── Layer shape primitives (sized/positioned inline via JS) ── */
+
+.cv-layer {
+  position: absolute;
+}
+
+.cv-layer-hidden {
+  display: none !important;
+}
+
+.cv-shape-bleed {
+}
+
+.cv-shape-board {
+  background: var(--color-white);
+  border-radius: 4px;
+}
+
+.cv-shape-insert-guide {
+  background: rgb(0 0 0 / 0.02);
+}
+
+.cv-shape-reveal {
+  background: var(--color-gold-200);
+}
+
+.cv-shape-liner {
+  background: var(--color-white);
+}
+
+/* Not a material of its own — the cover material (Reveal layer, directly
+   beneath) pressed into a groove down the spine, so it's shaded to read as
+   embossed/debossed rather than filled with a flat color. */
+.cv-shape-spine {
+  box-shadow: 0px 0px 16px rgba(255, 255, 255, 0.195);
+  background: linear-gradient(
+  to left,
+  #00000020,
+  #00000000 80%,
+  #00000020
+);
+filter: blur(2px);
+}
+
+.cv-shape-panel {
+  background: var(--color-white);
+}
+
+.cv-shape-corner {
+  background: var(--color-carbon-500);
+}
+
+.cv-shape-tab {
+  background: var(--color-patina-150);
+}

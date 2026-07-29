@@ -53,8 +53,18 @@
   border-radius: var(--border-radius-sm);
   cursor: pointer;
   font-size: var(--fontsize-body-md);
-  color: var(--text-primary);
+  color: var(--text-secondary);
   transition: background 0.15s, border-color 0.15s;
+}
+
+.check-row.checked{
+  padding: 8px 0px;
+}
+
+.check-row.checked:hover{
+  background: none;
+  border: solid 1px transparent;
+  color: var(--text-primary);
 }
 
 .check-row:hover {

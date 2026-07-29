@@ -40,73 +40,31 @@ const BC = (function () {
     return `${count}-panel`;
   }
 
-  // ── Board specs / panel groups ──
-  // A job's Board section used to be one global Board Size + Material; now
-  // it's a variable number of "board specs", each covering some subset of
-  // the job's panels ("Applies to"), so e.g. a gatefold's Outer Panels can
-  // be a different material than its Center Panel. Every panel must always
-  // be covered by exactly one spec — see reconcileBoardSpecs() below for how
-  // that's kept true automatically as specs are added/narrowed/widened.
-  //
-  // Panels are just indices 0..panelCount-1; panelGroupsFor() is the fixed
-  // list of selectable "Applies to" groupings for a given panel count (each
-  // one a set of those indices) — fully spec'd for 1/2/3 panels (matching
-  // the handoff wireframe exactly, including the Left/Center/Right/Outer
-  // combinations for 3), with a simple "All Panels" + one-per-panel fallback
-  // for anything larger.
-  function panelGroupsFor(panelCount) {
-    if (panelCount <= 1) {
-      return [{ id: 'all', label: 'All Panels', panels: [0] }];
-    }
-    if (panelCount === 2) {
-      return [
-        { id: 'all', label: 'Front & Back Panels', panels: [0, 1] },
-        { id: 'front', label: 'Front Panel', panels: [0] },
-        { id: 'back', label: 'Back Panel', panels: [1] },
-      ];
-    }
-    if (panelCount === 3) {
-      return [
-        { id: 'all', label: 'All Panels', panels: [0, 1, 2] },
-        { id: 'outer', label: 'Outer Panels', panels: [0, 2] },
-        { id: 'center', label: 'Center Panel', panels: [1] },
-        { id: 'left', label: 'Left Panel', panels: [0] },
-        { id: 'right', label: 'Right Panel', panels: [2] },
-        { id: 'centerRight', label: 'Center & Right Panel', panels: [1, 2] },
-        { id: 'centerLeft', label: 'Center & Left Panel', panels: [0, 1] },
-      ];
-    }
-    // 4+ panels — no combination groups, just All Panels + each one alone.
-    const groups = [{ id: 'all', label: 'All Panels', panels: Array.from({ length: panelCount }, (_, i) => i) }];
-    for (let i = 0; i < panelCount; i++) {
-      groups.push({ id: 'panel' + i, label: `Panel ${i + 1}`, panels: [i] });
-    }
-    return groups;
-  }
+  // ── Board specs ──
+  // A job's Board section is a single "board spec" (Board Size / Core
+  // Material / Thickness or Sailcloth Reveal) applying to every panel — kept
+  // in a keyed-by-id map (rather than a single object) purely so its fields
+  // stay addressable by a stable dot path (e.g.
+  // "boardSpecs.board-1.woodshop.reveal") for the generic shared-inputs
+  // wiring, same as state.materials. There used to be an "Applies to" picker
+  // that let a spec cover just a subset of the job's panels (splitting into
+  // multiple cards, e.g. a gatefold's Outer Panels in a different material
+  // than its Center Panel) — that's been removed, so there's now always
+  // exactly one spec.
 
-  // Display name for a single panel (used by the panel visualization), not
-  // to be confused with a group label above (which can span multiple panels).
+  // Display name for a single panel (used by the panel visualization).
   function panelLabel(panelCount, index) {
     if (panelCount === 2) return index === 0 ? 'Front' : 'Back';
     if (panelCount === 3) return ['Left', 'Center', 'Right'][index];
     return `Panel ${index + 1}`;
   }
 
-  function groupById(panelCount, groupId) {
-    return panelGroupsFor(panelCount).find(g => g.id === groupId);
-  }
-
   let nextBoardSpecId = 1;
 
-  function createBoardSpec({ appliesTo, primary = false }) {
+  function createBoardSpec({ primary = false } = {}) {
     return {
       id: 'board-' + nextBoardSpecId++,
       primary,
-      appliesTo,
-      // Board Size on the primary spec is freely entered; every other spec
-      // mirrors the primary's size by default (useCustomSize false) and only
-      // uses its own width/height once the user checks "Custom" for it — see
-      // board-section.js.
       width: null,
       height: null,
       useCustomSize: false,
@@ -153,7 +111,7 @@ const BC = (function () {
     // addressable by a stable dot path (e.g. "boardSpecs.board-1.woodshop.reveal")
     // for the generic shared-inputs wiring — see board-section.js.
     boardSpecs: (function () {
-      const first = createBoardSpec({ appliesTo: panelGroupsFor(MOCK_PRODUCTION_CONFIG.panelCount)[0].id, primary: true });
+      const first = createBoardSpec({ primary: true });
       return { [first.id]: first };
     })(),
 
@@ -161,7 +119,7 @@ const BC = (function () {
       wrappedPanels: {
         enabled: false,
         width: null, height: null,
-        count: null,
+        count: MOCK_PRODUCTION_CONFIG.panelCount, // single-select button group (see interior-section.html/js), options 1..panelCount — defaults to the max, same as Centers Needed
         wrap: { value: 0.75, custom: false, customValue: null },
         materialId: null,
         patternDirection: null,
@@ -199,6 +157,7 @@ const BC = (function () {
       boardWrapPatternDirection: null,
       slidePocketMaterialId: null,
       slidePocketPatternDirection: null,
+      slidePocketInsertSize: { width: null, height: null },
       ringsInsertSize: { width: null, height: null },
       hiddenScrewpostMaterialId: null,
       hiddenScrewpostPatternDirection: null,
@@ -404,6 +363,22 @@ const BC = (function () {
     }
   }
 
+  // Slide Pocket/Rings/Screwpost/Cord's own Insert (or Folded) Size dim-pairs
+  // are calculator-local, editable state — same "seeded from the job record,
+  // then edited here without writing back" pattern as the material fields
+  // above. Interior Boards' insert size doesn't need this: it's shown as a
+  // read-only pill sourced straight from MOCK_PRODUCTION_CONFIG (only the
+  // Edit Job Details flyout writes to it), so there's no local state copy to
+  // seed. Re-running this after the mock config changes would stomp any
+  // local edits, but nothing in this prototype re-runs it after startup.
+  function initSizesFromMockConfig() {
+    const bt = MOCK_PRODUCTION_CONFIG.bindingType;
+    set('bindingType.slidePocketInsertSize', { width: bt.slidePocket.insertSize.width, height: bt.slidePocket.insertSize.height });
+    set('bindingType.ringsInsertSize', { width: bt.rings.insertSize.width, height: bt.rings.insertSize.height });
+    set('bindingType.screwpostInsertSize', { width: bt.screwpost.insertSize.width, height: bt.screwpost.insertSize.height });
+    set('bindingType.cordFoldedSize', { width: bt.cord.insertSize.width, height: bt.cord.insertSize.height });
+  }
+
   // Centers Needed's max option depends on panel type (handoff, Interior section).
   function maxCentersFor(panelType) {
     switch (panelType) {
@@ -414,11 +389,6 @@ const BC = (function () {
     }
   }
 
-  // ── Board specs ──
-  // See createBoardSpec()/panelGroupsFor() above for the shape of things.
-  // Every panel must always be covered by exactly one spec; these functions
-  // keep that true as the user narrows/widens which panels a spec applies to.
-
   function boardSpecList() {
     return Object.values(state.boardSpecs);
   }
@@ -427,105 +397,10 @@ const BC = (function () {
     return boardSpecList().find(s => s.primary) || boardSpecList()[0];
   }
 
-  // Which panels every OTHER spec (besides excludeId) currently covers —
-  // used both to constrain a spec's own "Applies to" choices (it can only
-  // ever offer groups that don't overlap what's covered elsewhere) and to
-  // figure out what's left uncovered after a change.
-  function coveredPanelsExcluding(excludeId) {
-    const covered = new Set();
-    boardSpecList().forEach(s => {
-      if (s.id === excludeId) return;
-      const g = groupById(MOCK_PRODUCTION_CONFIG.panelCount, s.appliesTo);
-      if (g) g.panels.forEach(p => covered.add(p));
-    });
-    return covered;
-  }
-
-  // The "Applies to" options a given spec is allowed to offer right now —
-  // any group that doesn't step on panels another spec already claims. This
-  // is what makes the conditional filtering work (e.g. once one spec claims
-  // Left Panel, no other spec can offer Outer Panels or All Panels anymore).
-  function availableGroupsForSpec(specId) {
-    const covered = coveredPanelsExcluding(specId);
-    return panelGroupsFor(MOCK_PRODUCTION_CONFIG.panelCount).filter(g => g.panels.every(p => !covered.has(p)));
-  }
-
-  // Keeps "every panel covered by exactly one spec" true after any
-  // "Applies to" change:
-  //  1. Drops any non-primary spec whose panels are now fully covered by
-  //     specs earlier in insertion order (it became redundant — e.g. widening
-  //     the primary spec back to "All Panels" absorbs whatever a second spec
-  //     used to cover, so that second spec goes away).
-  //  2. If anything is still uncovered afterward, adds exactly one new spec
-  //     for whatever's left (mirrors DoorDash-style assortment building: the
-  //     moment you narrow a spec below 100% coverage, the remainder
-  //     auto-appears as its own spec rather than being silently dropped).
-  function reconcileBoardSpecs() {
-    const panelCount = MOCK_PRODUCTION_CONFIG.panelCount;
-    const allPanels = Array.from({ length: panelCount }, (_, i) => i);
-
-    const seen = new Set();
-    boardSpecList().forEach(s => {
-      const g = groupById(panelCount, s.appliesTo);
-      if (!g) return;
-      if (!s.primary && g.panels.every(p => seen.has(p))) {
-        delete state.boardSpecs[s.id];
-      } else {
-        g.panels.forEach(p => seen.add(p));
-      }
-    });
-
-    const covered = coveredPanelsExcluding(null);
-    const missing = allPanels.filter(p => !covered.has(p));
-    if (missing.length) {
-      const missingSet = new Set(missing);
-      const matchingGroup = panelGroupsFor(panelCount).find(g =>
-        g.panels.length === missingSet.size && g.panels.every(p => missingSet.has(p))
-      );
-      if (matchingGroup) {
-        const spec = createBoardSpec({ appliesTo: matchingGroup.id, primary: false });
-        state.boardSpecs[spec.id] = spec;
-      }
-    }
-  }
-
-  function setBoardSpecAppliesTo(id, groupId) {
-    const spec = state.boardSpecs[id];
-    if (!spec) return;
-    spec.appliesTo = groupId;
-    reconcileBoardSpecs();
-    notify();
-  }
-
   function updateBoardSpec(id, patch) {
     const spec = state.boardSpecs[id];
     if (!spec) return;
     Object.assign(spec, patch);
-    notify();
-  }
-
-  function removeBoardSpec(id) {
-    const spec = state.boardSpecs[id];
-    if (!spec || spec.primary) return; // the primary spec can't be removed
-    const panelCount = MOCK_PRODUCTION_CONFIG.panelCount;
-    const removedGroup = groupById(panelCount, spec.appliesTo);
-    delete state.boardSpecs[id];
-
-    // Give the freed panels back to the primary spec rather than leaving
-    // them uncovered — otherwise reconcileBoardSpecs() below would just
-    // auto-recreate an equivalent replacement spec in its place, making
-    // "delete" look like it did nothing.
-    if (removedGroup) {
-      const primary = primaryBoardSpec();
-      const primaryGroup = groupById(panelCount, primary.appliesTo);
-      const mergedPanels = new Set([...(primaryGroup ? primaryGroup.panels : []), ...removedGroup.panels]);
-      const mergedGroup = panelGroupsFor(panelCount).find(g =>
-        g.panels.length === mergedPanels.size && g.panels.every(p => mergedPanels.has(p))
-      );
-      if (mergedGroup) primary.appliesTo = mergedGroup.id;
-    }
-
-    reconcileBoardSpecs();
     notify();
   }
 
@@ -563,7 +438,7 @@ const BC = (function () {
       { application: 'Center', materialId: s.interior.centerMaterialId, dimension: effectiveBoardHeight(board), direction: s.interior.centerPatternDirection },
       { application: 'Interior Board Wrap', materialId: s.bindingType.interiorBoardWrapMaterialId, dimension: parseSize(bt.interiorBoards.size, 4), direction: s.bindingType.interiorBoardWrapPatternDirection },
       { application: 'Board Wrap', materialId: s.bindingType.boardWrapMaterialId, dimension: numOr(bt.interiorBoards.insertSize.width, 8.5), direction: s.bindingType.boardWrapPatternDirection },
-      { application: 'Slide Pocket', materialId: s.bindingType.slidePocketMaterialId, dimension: 6, direction: s.bindingType.slidePocketPatternDirection },
+      { application: 'Slide Pocket', materialId: s.bindingType.slidePocketMaterialId, dimension: numOr(s.bindingType.slidePocketInsertSize.width, 6), direction: s.bindingType.slidePocketPatternDirection },
       { application: 'Hidden Screwpost Material', materialId: s.bindingType.hiddenScrewpostMaterialId, dimension: numOr(s.bindingType.screwpostInsertSize.width, 4), direction: s.bindingType.hiddenScrewpostPatternDirection },
     ];
   }
@@ -618,13 +493,13 @@ const BC = (function () {
   }
 
   // The insert-size-shaped fields of every binding type actually present on
-  // the job (Interior Boards' insert size, Rings'/Screwpost's own Insert
-  // Size, Cord's Folded Size) — Slide Pocket has no dedicated field of its
-  // own (see cutDimensionsFor), so it doesn't contribute one here either.
+  // the job (Interior Boards' insert size, Slide Pocket's/Rings'/Screwpost's
+  // own Insert Size, Cord's Folded Size).
   function definedInsertSizes() {
     const bt = MOCK_PRODUCTION_CONFIG.bindingType;
     const sizes = [];
     if (bt.interiorBoards.present) sizes.push(bt.interiorBoards.insertSize);
+    if (bt.slidePocket.present) sizes.push(state.bindingType.slidePocketInsertSize);
     if (bt.rings.present) sizes.push(state.bindingType.ringsInsertSize);
     if (bt.screwpost.present) sizes.push(state.bindingType.screwpostInsertSize);
     if (bt.cord.present) sizes.push(state.bindingType.cordFoldedSize);
@@ -670,20 +545,11 @@ const BC = (function () {
     return spec.primary ? defaultBoardSize().height : effectiveBoardHeight(primaryBoardSpec());
   }
 
-  // Total width of every physical panel side by side (each panel's
-  // "effective" width being whichever board spec currently governs it) —
-  // what Exterior Material wraps around.
+  // Total width of every physical panel side by side (there's a single
+  // board spec now, so every panel shares its effective width) — what
+  // Exterior Material wraps around.
   function sumAllBoardWidths() {
-    const panelCount = MOCK_PRODUCTION_CONFIG.panelCount;
-    let sum = 0;
-    for (let i = 0; i < panelCount; i++) {
-      const spec = boardSpecList().find(s => {
-        const g = groupById(panelCount, s.appliesTo);
-        return g && g.panels.includes(i);
-      });
-      sum += spec ? effectiveBoardWidth(spec) : 0;
-    }
-    return sum;
+    return effectiveBoardWidth(primaryBoardSpec()) * MOCK_PRODUCTION_CONFIG.panelCount;
   }
 
   function cutDimensionsFor(application) {
@@ -743,9 +609,7 @@ const BC = (function () {
         return { width: numOr(insert.width, 0) + 2 * off.horizontal, height: numOr(insert.height, 0) + 2 * off.vertical };
       }
       case 'Slide Pocket': {
-        // No dedicated insert size for Slide Pocket — shares Interior
-        // Boards' insert size (the same physical insert the pocket holds).
-        const insert = bt.interiorBoards.insertSize;
+        const insert = s.bindingType.slidePocketInsertSize;
         const off = offsets.slidePocket;
         return { width: numOr(insert.width, 0) + 2 * off.horizontal, height: numOr(insert.height, 0) + 2 * off.vertical };
       }
@@ -823,6 +687,7 @@ const BC = (function () {
   }
 
   initMaterialsFromMockConfig();
+  initSizesFromMockConfig();
 
   // ── Job header row (job number/name + breadcrumb) ──
   // Static markup lives in bindery-calculator.html / components/topbar —
@@ -860,23 +725,13 @@ const BC = (function () {
     const bt = MOCK_PRODUCTION_CONFIG.bindingType;
     const totalQty = MOCK_PRODUCTION_CONFIG.jobQuantity + (s.overs || 0);
 
-    // One clause per board spec (a job with per-panel board materials — e.g.
-    // a gatefold's Outer Panels in Woodshop, Center Panel in Davey — reports
-    // as one summary per spec rather than a single global material).
-    function boardSpecSummary(spec) {
+    function boardSummary() {
+      const spec = primaryBoardSpec();
+      if (!spec) return 'Not specified';
       if (spec.material === 'davey') return `Davey ${spec.davey.thickness}`;
       if (spec.material === 'plastic') return `Plastic ${spec.plastic.thickness}`;
       if (spec.material === 'woodshop') return 'Woodshop Component';
       return 'Not specified';
-    }
-    function boardSummary() {
-      const specs = boardSpecList();
-      if (!specs.length) return 'Not specified';
-      return specs.map(spec => {
-        const g = groupById(MOCK_PRODUCTION_CONFIG.panelCount, spec.appliesTo);
-        const label = g ? g.label : 'Panel';
-        return `${label}: ${boardSpecSummary(spec)}`;
-      }).join('; ');
     }
 
     const materialRows = getCutEntries()
@@ -996,18 +851,13 @@ const BC = (function () {
     selectMaterial,
     selectApplication,
     maxCentersFor,
-    panelGroupsFor,
     panelLabel,
-    groupById,
     boardSpecList,
     primaryBoardSpec,
     defaultBoardSize,
     effectiveBoardWidth,
     effectiveBoardHeight,
-    availableGroupsForSpec,
-    setBoardSpecAppliesTo,
     updateBoardSpec,
-    removeBoardSpec,
     getCutEntries,
     cutEntryForMaterial,
     cutDimensionsFor,

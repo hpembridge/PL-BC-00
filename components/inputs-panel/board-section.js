@@ -1,15 +1,16 @@
 // ── Board ──
-// Renders the list of board-spec cards (Applies to / Board Size / Material /
-// Thickness or Sailcloth Reveal) — fully dynamic since the number of specs
-// varies. See BC's "Board specs" section in bindery-calculator.js for the
-// underlying model and the auto-add/auto-remove logic that keeps every panel
-// covered by exactly one spec as cards are narrowed/widened/deleted.
+// Renders the board-spec card (Board Size / Board Material / Thickness or
+// Sailcloth Reveal, plus Exterior Material/Wrap/Viscore). There's always
+// exactly one spec now (the "Applies to" picker that used to let a spec
+// cover just a subset of the job's panels, splitting into multiple cards,
+// has been removed) — see BC's "Board specs" section in bindery-calculator.js
+// for the underlying model.
 //
-// The spec-card list only gets a full innerHTML rebuild when the *set* of
-// spec ids changes (a card was added or removed) — otherwise this just
-// syncs values/visibility in place, the same way every other field in this
-// app avoids stealing focus mid-keystroke. A <select> (not a free-typed
-// input) is used for Applies To/Material/Thickness specifically so its
+// The card only gets a full innerHTML rebuild the first time (there's only
+// ever one spec id, so this never re-triggers after that) — otherwise this
+// just syncs values/visibility in place, the same way every other field in
+// this app avoids stealing focus mid-keystroke. A <select> (not a
+// free-typed input) is used for Material/Thickness specifically so its
 // options can be repopulated on every render without that concern.
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -17,34 +18,20 @@ document.addEventListener('DOMContentLoaded', function () {
   const listEl = document.getElementById('board-specs-list');
   if (!section || !listEl) return;
 
+  // Panel count is fixed job data (MOCK_PRODUCTION_CONFIG.panelCount never
+  // changes at runtime), so this pill is set once here rather than wired up
+  // through BC.subscribe like the rest of the section.
+  const panelTypePill = document.getElementById('construction-panel-type-pill');
+  if (panelTypePill) panelTypePill.textContent = `${MOCK_PRODUCTION_CONFIG.panelCount}-Panel`;
+
   let renderedIds = null; // last-rendered spec id order — detects add/remove
 
-  function appliesToOptionsHtml(spec) {
-    return BC.availableGroupsForSpec(spec.id)
-      .map(g => `<option value="${g.id}">${SharedInputs.escapeHtml(g.label)}</option>`)
-      .join('');
-  }
-
-  function cardHtml(spec, panelCount) {
-    const showAppliesTo = panelCount > 1;
+  function cardHtml(spec) {
     return `
       <div class="board-spec-card" data-spec-id="${spec.id}">
-        <div class="board-spec-card-header">
-          ${showAppliesTo ? `
-            <div class="form-group board-spec-applies">
-              <label class="form-label">Applies to</label>
-              <select class="form-select board-applies-select">${appliesToOptionsHtml(spec)}</select>
-            </div>
-          ` : ''}
-          ${!spec.primary ? '<button type="button" class="icon-btn board-spec-delete" aria-label="Remove board spec">&times;</button>' : ''}
-        </div>
-
-        <!-- Board Size: computed default until "Custom" is checked — the
-             primary spec defaults to BC.defaultBoardSize() (largest defined
-             insert width/height + largest defined offsets, per the
-             handoff); every other spec mirrors whatever the primary spec
-             currently resolves to. Same mirror+Custom pattern either way,
-             just a different default source — see syncCard/wireCard below. -->
+        <!-- Board Size: computed default until "Custom" is checked — see
+             BC.defaultBoardSize() (largest defined insert width/height +
+             largest defined offsets, per the handoff). -->
         <div class="form-group">
           <label class="form-label">Board Size</label>
           <div class="measure-row">
@@ -62,7 +49,7 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Material</label>
+          <label class="form-label">Board Material</label>
           <select class="form-select board-material-select">
             <option value="davey">Davey</option>
             <option value="plastic">Plastic</option>
@@ -106,23 +93,56 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
           </div>
         </div>
+
+        <!-- Exterior Material/Wrap/Viscore moved in from the old standalone
+             Exterior section — there's only one exterior wrap for the whole
+             piece (see BC.cutDimensionsFor('Exterior Material')). The label
+             swaps to "Sailcloth Reveal Material" when this card's core is
+             Woodshop Component — see syncCard() below. -->
+        <div class="form-group">
+          <label class="form-label board-exterior-material-label">Exterior Material</label>
+          <div class="material-field" data-path="exterior.materialId" data-application="Exterior Material">
+            <input type="text" class="form-input material-input" autocomplete="off" placeholder="Type or select a material" />
+            <label class="material-pattern-toggle">
+              <input type="checkbox" class="material-pattern-input" />
+              Pattern Sensitive
+            </label>
+          </div>
+        </div>
+
+        <div class="board-wrap-viscore-row">
+          <div class="measure-field" data-path="construction.wrap">
+            <label class="form-label">Wrap</label>
+            <div class="measure-row">
+              <div class="measure-input-wrap">
+                <input type="number" step="0.01" min="0" class="form-input measure-input" disabled />
+                <span class="measure-unit">"</span>
+              </div>
+              <label class="check-row measure-custom-toggle">
+                <input type="checkbox" class="measure-custom-checkbox" />
+                Custom
+              </label>
+            </div>
+          </div>
+
+          <label class="check-row" data-path="exterior.viscoreRequired">
+            <input type="checkbox" />
+            Viscore Required
+          </label>
+        </div>
+
+        <div class="form-group pattern-direction" data-material-path="exterior.materialId" hidden>
+          <label class="form-label">Pattern Direction</label>
+          <div class="btn-group" data-path="exterior.patternDirection">
+            <button type="button" class="btn-group-option" data-value="height-from-width">Cut material height from roll width</button>
+            <button type="button" class="btn-group-option" data-value="width-from-width">Cut material width from roll width</button>
+          </div>
+        </div>
       </div>
     `;
   }
 
   function wireCard(cardEl, spec) {
-    const appliesSelect = cardEl.querySelector('.board-applies-select');
-    if (appliesSelect) {
-      appliesSelect.addEventListener('change', () => {
-        BC.setBoardSpecAppliesTo(spec.id, appliesSelect.value);
-      });
-    }
-
-    const deleteBtn = cardEl.querySelector('.board-spec-delete');
-    if (deleteBtn) {
-      deleteBtn.addEventListener('click', () => BC.removeBoardSpec(spec.id));
-    }
-
     cardEl.querySelector('.board-material-select').addEventListener('change', e => {
       BC.updateBoardSpec(spec.id, { material: e.target.value });
     });
@@ -133,11 +153,10 @@ document.addEventListener('DOMContentLoaded', function () {
       BC.updateBoardSpec(spec.id, { plastic: { thickness: e.target.value } });
     });
 
-    // Board Size: shows a computed default (BC.effectiveBoardWidth/Height —
-    // the insert-size+offset default for the primary spec, or whatever the
-    // primary spec resolves to for every other spec) until "Custom" is
-    // checked, at which point it prefills with that same current value (a
-    // starting point to tweak, not a blank slate) and becomes editable.
+    // Board Size: shows a computed default (BC.effectiveBoardWidth/Height)
+    // until "Custom" is checked, at which point it prefills with that same
+    // current value (a starting point to tweak, not a blank slate) and
+    // becomes editable.
     const customCheckbox = cardEl.querySelector('.board-size-custom-checkbox');
     const widthInput = cardEl.querySelector('.board-size-width');
     const heightInput = cardEl.querySelector('.board-size-height');
@@ -160,19 +179,20 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function syncCard(cardEl, spec) {
-    const appliesSelect = cardEl.querySelector('.board-applies-select');
-    if (appliesSelect) {
-      const optionsHtml = appliesToOptionsHtml(spec);
-      if (appliesSelect.innerHTML !== optionsHtml) appliesSelect.innerHTML = optionsHtml;
-      appliesSelect.value = spec.appliesTo;
-    }
-
     cardEl.querySelector('.board-material-select').value = spec.material;
     cardEl.querySelector('.board-davey-fields').hidden = spec.material !== 'davey';
     cardEl.querySelector('.board-plastic-fields').hidden = spec.material !== 'plastic';
     cardEl.querySelector('.board-woodshop-fields').hidden = spec.material !== 'woodshop';
     cardEl.querySelector('.board-davey-thickness').value = spec.davey.thickness;
     cardEl.querySelector('.board-plastic-thickness').value = spec.plastic.thickness;
+
+    // Woodshop Component reframes the exterior material as the sailcloth's
+    // reveal material, so the label reflects that instead of the generic
+    // default.
+    const exteriorMaterialLabel = cardEl.querySelector('.board-exterior-material-label');
+    if (exteriorMaterialLabel) {
+      exteriorMaterialLabel.textContent = spec.material === 'woodshop' ? 'Sailcloth Reveal Material' : 'Exterior Material';
+    }
 
     const widthInput = cardEl.querySelector('.board-size-width');
     const heightInput = cardEl.querySelector('.board-size-height');
@@ -189,7 +209,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const ids = specs.map(s => s.id).join(',');
 
     if (ids !== renderedIds) {
-      listEl.innerHTML = specs.map(s => cardHtml(s, MOCK_PRODUCTION_CONFIG.panelCount)).join('');
+      listEl.innerHTML = specs.map(s => cardHtml(s)).join('');
       listEl.querySelectorAll('.board-spec-card').forEach(cardEl => {
         const spec = specs.find(s => s.id === cardEl.dataset.specId);
         SharedInputs.init(cardEl);

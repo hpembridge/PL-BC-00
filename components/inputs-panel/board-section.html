@@ -7,14 +7,14 @@
 
 <body>
   <section class="bc-section" id="section-board">
-    <h2 class="bc-section-title">Board</h2>
+    <h2 class="bc-section-title">Construction</h2>
+    <div class="bt-pill-row">
+      <span class="bt-pill" id="construction-panel-type-pill">—</span>
+    </div>
 
-    <!-- Board specs — every panel is always covered by exactly one of
-         these. Starts as a single card covering every panel; narrowing a
-         card's "Applies to" automatically spins up a new card for whatever's
-         left uncovered, and widening one back absorbs (removes) whatever
-         other card used to cover that ground. Fully rendered by JS since the
-         number of cards varies — see board-section.js. -->
+    <!-- Board spec — a single card covering every panel. Rendered by JS
+         (see board-section.js) for consistency with how it used to render a
+         variable number of cards; there's always exactly one now. -->
     <div class="board-specs-list" id="board-specs-list"></div>
   </section>
 </body>

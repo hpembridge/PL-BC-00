@@ -55,14 +55,17 @@ const MOCK_PRODUCTION_CONFIG = {
     slidePocket: {
       present: false,
       material: { name: '', patternSensitive: false },
+      insertSize: { width: 8.5, height: 11},
     },
     rings: {
       present: false,
       spec: '15mm, Gold', // read-only descriptor shown in the Rings pill
+      insertSize: { width: 8.5, height: 11},
     },
     screwpost: {
       present: false,
-      style: 'hiden', // 'hidden' | 'exposed'
+      insertSize: { width: 8.5, height: 11},
+      style: 'hidden', // 'hidden' | 'exposed'
       // Sub-option, only relevant when present && style === 'hidden'. The
       // regular/bookcloth choice still affects the calc; either way a
       // material must also be specified — it's an additional Material Table
@@ -74,6 +77,7 @@ const MOCK_PRODUCTION_CONFIG = {
       },
     },
     cord: {
+      insertSize: { width: 8.5, height: 11},
       present: false,
       tube: false,
       spec: 'Black Cord, Brass Barb, Brass Eyelets', // read-only descriptor shown in the Cord pill

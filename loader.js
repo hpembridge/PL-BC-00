@@ -33,7 +33,6 @@
     'bindery-calculator.js',
     'components/left-rail/left-rail.js',
     'components/inputs-panel/overs-section.js',
-    'components/inputs-panel/exterior-section.js',
     'components/inputs-panel/board-section.js',
     'components/inputs-panel/interior-section.js',
     'components/inputs-panel/binding-type-section.js',

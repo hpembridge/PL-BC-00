@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cover Visualizer — Bindery Calculator</title>
+  <script src="https://kit.fontawesome.com/da08280601.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="shared/css/design-tokens.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="cover-visualizer.css" />
+</head>
+
+<body data-theme="titanium">
+  <div class="cv-shell">
+
+    <!-- ── Top bar ── -->
+    <div class="cv-topbar">
+      <div class="cv-topbar-left">
+        <a class="cv-back-link" href="bindery-calculator.html">&larr; Bindery Calculator</a>
+        <h6 class="cv-title">Cover Visualizer <span class="cv-title-tag">experiment</span></h6>
+      </div>
+      <div class="cv-topbar-right">
+        <span id="cv-job-label" class="cv-job-label">—</span>
+      </div>
+    </div>
+
+    <div class="cv-body">
+
+      <!-- ── LEFT: Variables (editable dimensions + board material) ── -->
+      <aside class="cv-sidebar cv-sidebar-left">
+
+        <div class="cv-panel">
+          <div class="cv-panel-header">Variables</div>
+          <div id="cv-vars-list" class="cv-vars-list"><!-- populated by JS --></div>
+        </div>
+
+        <div class="cv-panel">
+          <div class="cv-panel-header">Materials</div>
+          <div id="cv-board-material" class="cv-board-material"><!-- populated by JS --></div>
+        </div>
+
+        <div class="cv-panel">
+          <div class="cv-panel-header">Insert Sizes</div>
+          <div id="cv-insert-sizes" class="cv-board-material"><!-- populated by JS --></div>
+        </div>
+
+      </aside>
+
+      <!-- ── CENTER: Stage ── -->
+      <main class="cv-stage-viewport">
+        <div class="cv-zoom-controls">
+          <button type="button" class="cv-zoom-btn" id="cv-zoom-out" aria-label="Zoom out">&minus;</button>
+          <span id="cv-zoom-label" class="cv-zoom-label">100%</span>
+          <button type="button" class="cv-zoom-btn" id="cv-zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" class="cv-zoom-btn cv-zoom-reset" id="cv-zoom-reset">Reset</button>
+        </div>
+        <div class="cv-stage-scroll">
+          <div id="cv-stage-scale">
+            <div id="cv-stage"><!-- populated by JS --></div>
+          </div>
+        </div>
+      </main>
+
+      <!-- ── RIGHT: Layers (visibility + color) ── -->
+      <aside class="cv-sidebar cv-sidebar-right">
+        <div class="cv-panel">
+          <div class="cv-panel-header">Layers</div>
+          <div id="cv-layers-list" class="cv-layers-list"><!-- populated by JS --></div>
+        </div>
+      </aside>
+
+    </div>
+  </div>
+
+  <!-- Same source of truth as the Bindery Calculator itself — see
+       cover-visualizer.js, which reads MOCK_PRODUCTION_CONFIG / BC.state
+       rather than keeping its own copy of any of this data. -->
+  <script src="mock-data.js"></script>
+  <script src="bindery-calculator.js"></script>
+  <script src="cover-visualizer.js"></script>
+</body>
+
+</html>

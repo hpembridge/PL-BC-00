@@ -1,7 +1,7 @@
-/* ── Board spec cards ──
-   Dynamically rendered — one per spec, see board-section.js. Every panel is
-   always covered by exactly one card; narrowing a card's Applies To
-   auto-spins-up a new card for whatever's left uncovered. */
+/* ── Board spec card ──
+   Rendered via board-section.js. There's a single spec now — the "Applies
+   to" picker that used to split a job's panels across multiple cards has
+   been removed. */
 
 .board-specs-list {
   display: flex;
@@ -19,14 +19,12 @@
   border-radius: var(--border-radius-md);
 }
 
+/* Still used by Interior's add/remove cards (see interior-section.html) —
+   a title on the left, remove (×) button pushed flush right. */
 .board-spec-card-header {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.board-spec-applies {
-  flex: 1;
 }
 
 .board-spec-delete {
@@ -38,4 +36,14 @@
   background: var(--bg-muted);
   color: var(--text-tertiary);
   cursor: default;
+}
+
+/* Wrap + Viscore Required share a line on the primary card, Viscore Required
+   pushed flush right so it lines up under Exterior Material's Pattern
+   Sensitive toggle above it — see board-section.js. */
+.board-wrap-viscore-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
