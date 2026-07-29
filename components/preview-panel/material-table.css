@@ -22,11 +22,12 @@
   table-layout: fixed;
 }
 
-.col-application { width: 26%; }
+.col-select { width: 32px; }
 .col-name { width: 30%; }
-.col-pattern { width: 16%; }
-.col-rollsize { width: 18%; }
-.col-delete { width: 10%; }
+.col-application { width: 24%; }
+.col-yardage { width: 20%; }
+.col-waste { width: 20%; }
+.col-delete { width: 32px; }
 
 .material-table th {
   text-align: left;
@@ -38,16 +39,27 @@
 }
 
 .material-table td {
-  padding: 4px 6px;
+  padding: 8px 6px;
   border-bottom: 1px solid var(--border-tertiary);
   vertical-align: middle;
+  color: var(--text-primary);
 }
 
-.material-table .form-input,
-.material-table .form-select {
-  padding: 6px 8px;
-  font-size: var(--fontsize-body-sm);
-  width: 100%;
+.material-table tbody tr[data-id] {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.material-table tbody tr[data-id]:hover {
+  background: var(--bg-muted);
+}
+
+.material-table tbody tr[data-id].selected {
+  background: var(--interactive-bg-subtle);
+}
+
+.material-table tbody tr[data-id].selected td {
+  border-bottom-color: var(--interactive-default);
 }
 
 .material-table-empty td {
@@ -55,17 +67,11 @@
   padding: 12px 6px;
 }
 
-.rollsize-cell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.rollsize-flag {
-  font-size: 10px;
-  color: var(--status-warning-border);
-  font-weight: var(--font-weight-bold);
-  white-space: nowrap;
+.row-select {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--interactive-default);
+  cursor: pointer;
 }
 
 .row-delete {
@@ -80,8 +86,4 @@
 
 .row-delete:hover {
   color: var(--status-error-border);
-}
-
-.material-table-add-row td {
-  padding-top: 10px;
 }

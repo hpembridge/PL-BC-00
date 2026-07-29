@@ -44,7 +44,13 @@
         </div>
         <div class="form-group">
           <label class="form-label">Material</label>
-          <select class="form-select material-select" data-path="interior.wrappedPanels.materialId" data-application="Wrapped Panel"></select>
+          <div class="material-field" data-path="interior.wrappedPanels.materialId" data-application="Wrapped Panel">
+            <input type="text" class="form-input material-input" autocomplete="off" placeholder="Type or select a material" />
+            <label class="material-pattern-toggle">
+              <input type="checkbox" class="material-pattern-input" />
+              Pattern Sensitive
+            </label>
+          </div>
         </div>
         <div class="form-group pattern-direction" data-material-path="interior.wrappedPanels.materialId" hidden>
           <label class="form-label">Pattern Direction</label>
@@ -101,7 +107,13 @@
         </div>
         <div class="form-group">
           <label class="form-label">Material</label>
-          <select class="form-select material-select" data-path="interior.pocket.materialId" data-application="Pocket"></select>
+          <div class="material-field" data-path="interior.pocket.materialId" data-application="Pocket">
+            <input type="text" class="form-input material-input" autocomplete="off" placeholder="Type or select a material" />
+            <label class="material-pattern-toggle">
+              <input type="checkbox" class="material-pattern-input" />
+              Pattern Sensitive
+            </label>
+          </div>
         </div>
         <div class="form-group pattern-direction" data-material-path="interior.pocket.materialId" hidden>
           <label class="form-label">Pattern Direction</label>
@@ -131,7 +143,13 @@
         </div>
         <div class="form-group">
           <label class="form-label">Material</label>
-          <select class="form-select material-select" data-path="interior.liner.materialId" data-application="Liner"></select>
+          <div class="material-field" data-path="interior.liner.materialId" data-application="Liner">
+            <input type="text" class="form-input material-input" autocomplete="off" placeholder="Type or select a material" />
+            <label class="material-pattern-toggle">
+              <input type="checkbox" class="material-pattern-input" />
+              Pattern Sensitive
+            </label>
+          </div>
         </div>
         <div class="form-group pattern-direction" data-material-path="interior.liner.materialId" hidden>
           <label class="form-label">Pattern Direction</label>
@@ -171,7 +189,13 @@
       <div data-show-if="interior.centersNeeded">
         <div class="form-group">
           <label class="form-label">Center Material</label>
-          <select class="form-select material-select" data-path="interior.centerMaterialId" data-application="Center"></select>
+          <div class="material-field" data-path="interior.centerMaterialId" data-application="Center">
+            <input type="text" class="form-input material-input" autocomplete="off" placeholder="Type or select a material" />
+            <label class="material-pattern-toggle">
+              <input type="checkbox" class="material-pattern-input" />
+              Pattern Sensitive
+            </label>
+          </div>
         </div>
         <div class="form-group pattern-direction" data-material-path="interior.centerMaterialId" hidden>
           <label class="form-label">Pattern Direction</label>

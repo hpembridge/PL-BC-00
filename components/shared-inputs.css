@@ -161,6 +161,51 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* ── Material field: free-text input (+ datalist) and Pattern Sensitive
+   checkbox, two-way synced with the Material Table. See shared-inputs.js's
+   initMaterialFields/renderMaterialFields. ── */
+
+.material-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.material-input { flex: 1; min-width: 140px; }
+
+/* Same treatment as .check-row + its .measure-custom-toggle compact-padding
+   override (used together elsewhere as class="check-row measure-custom-toggle"),
+   since Pattern Sensitive sits inline next to a text input just like Custom
+   sits inline next to a measure input. */
+.material-pattern-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-sm);
+  cursor: pointer;
+  font-size: var(--fontsize-body-md);
+  color: var(--text-primary);
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.material-pattern-toggle:hover {
+  background: var(--interactive-bg-subtle);
+  border-color: var(--interactive-default);
+}
+
+.material-pattern-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--interactive-default);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 /* ── Read-only display field (Binding Type section) ── */
 
 .readonly-field {

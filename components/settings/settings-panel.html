@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+</head>
+
+<body>
+  <!-- ── Settings flyout ──
+       Vertical/horizontal offsets per binding type — job-independent tool
+       settings, not read from (or written back to) the mock job record, so
+       this lives alongside Edit Job Details in the job header row rather
+       than inside any particular input section. Reuses the same
+       .flyout-overlay/.flyout-panel look as Edit Job Details (see
+       binding-type-section.css). Each Vertical/Horizontal pair is a plain
+       .dim-pair (the same W×H component used everywhere else in this app),
+       just pointed at "vertical"/"horizontal" instead of "width"/"height" —
+       shared-inputs.js's dim-pair wiring doesn't care which dimension names
+       are used, so no bespoke JS is needed here at all. -->
+  <div class="flyout-overlay" id="settings-flyout-overlay">
+    <div class="flyout-panel">
+      <div class="flyout-header">
+        <span class="flyout-title">Settings</span>
+        <button type="button" class="icon-btn" id="settings-flyout-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="flyout-body">
+        <p class="bc-section-intro">
+          Vertical and horizontal offsets applied per binding type.
+        </p>
+
+        <div class="form-group">
+          <label class="form-label">Interior Boards</label>
+          <div class="dim-pair" data-path="settings.offsets.interiorBoards">
+            <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="vertical" placeholder="Vertical" />
+            <span class="dim-x">×</span>
+            <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="horizontal" placeholder="Horizontal" />
+            <span class="dim-unit">"</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Slide Pocket</label>
+          <div class="dim-pair" data-path="settings.offsets.slidePocket">
+            <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="vertical" placeholder="Vertical" />
+            <span class="dim-x">×</span>
+            <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="horizontal" placeholder="Horizontal" />
+            <span class="dim-unit">"</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Rings</label>
+          <div class="dim-pair" data-path="settings.offsets.rings">
+            <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="vertical" placeholder="Vertical" />
+            <span class="dim-x">×</span>
+            <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="horizontal" placeholder="Horizontal" />
+            <span class="dim-unit">"</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Screwpost</label>
+          <div class="dim-pair" data-path="settings.offsets.screwpost">
+            <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="vertical" placeholder="Vertical" />
+            <span class="dim-x">×</span>
+            <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="horizontal" placeholder="Horizontal" />
+            <span class="dim-unit">"</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Cord</label>
+          <div class="dim-pair" data-path="settings.offsets.cord">
+            <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="vertical" placeholder="Vertical" />
+            <span class="dim-x">×</span>
+            <input type="number" step="0.01" min="0" class="form-input dim-input" data-dim="horizontal" placeholder="Horizontal" />
+            <span class="dim-unit">"</span>
+          </div>
+        </div>
+      </div>
+      <div class="flyout-footer">
+        <button type="button" class="btn-primary" id="settings-flyout-done">Done</button>
+      </div>
+    </div>
+  </div>
+</body>
+
+</html>

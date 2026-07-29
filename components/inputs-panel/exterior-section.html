@@ -11,7 +11,27 @@
 
     <div class="form-group">
       <label class="form-label">Exterior Material</label>
-      <select class="form-select material-select" data-path="exterior.materialId" data-application="Exterior Material"></select>
+      <div class="material-field" data-path="exterior.materialId" data-application="Exterior Material">
+        <input type="text" class="form-input material-input" autocomplete="off" placeholder="Type or select a material" />
+        <label class="material-pattern-toggle">
+          <input type="checkbox" class="material-pattern-input" />
+          Pattern Sensitive
+        </label>
+      </div>
+    </div>
+
+    <div class="measure-field" data-path="construction.wrap">
+      <label class="form-label">Wrap</label>
+      <div class="measure-row">
+        <div class="measure-input-wrap">
+          <input type="number" step="0.01" min="0" class="form-input measure-input" disabled />
+          <span class="measure-unit">"</span>
+        </div>
+        <label class="check-row measure-custom-toggle">
+          <input type="checkbox" class="measure-custom-checkbox" />
+          Custom
+        </label>
+      </div>
     </div>
 
     <div class="form-group pattern-direction" data-material-path="exterior.materialId" hidden>

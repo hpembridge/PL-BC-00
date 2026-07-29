@@ -1,2 +1,41 @@
-/* Board-specific layout only — the controls themselves reuse shared
-   patterns (dim-pair, btn-group, measure-input, readonly-field). */
+/* ── Board spec cards ──
+   Dynamically rendered — one per spec, see board-section.js. Every panel is
+   always covered by exactly one card; narrowing a card's Applies To
+   auto-spins-up a new card for whatever's left uncovered. */
+
+.board-specs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.board-spec-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-tertiary);
+  border-radius: var(--border-radius-md);
+}
+
+.board-spec-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.board-spec-applies {
+  flex: 1;
+}
+
+.board-spec-delete {
+  margin-left: auto;
+}
+
+/* Non-primary Board Size: disabled/mirrored until "Custom" is checked. */
+.board-size-mirror input:disabled {
+  background: var(--bg-muted);
+  color: var(--text-tertiary);
+  cursor: default;
+}

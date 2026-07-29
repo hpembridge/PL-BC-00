@@ -136,28 +136,89 @@ const SharedInputs = (function () {
     });
   }
 
-  // ── Material dropdown (two-way synced with the Material Table) ──
-  // data-path resolves to a materialId (or null) in BC.state.
-  // data-application is the Application these options are filtered to.
+  // ── Material field (two-way synced with the Material Table) ──
+  // A free-text input (with a datalist of every material already defined
+  // anywhere in the job, for autocomplete/reuse across Applications) plus a
+  // Pattern Sensitive checkbox, replacing the old <select> dropdown.
+  // data-path still resolves to a materialId (or null) in BC.state — typing
+  // a name that matches an existing material (by name, any Application)
+  // reuses that same Material Table row and just adds this field's
+  // Application to it (so e.g. "Holliston Arrestox Navy" used for both Slide
+  // Pocket and Tabs is one row, not two); typing a new name creates one.
+  // There's no standalone "add material" control anymore — every row in the
+  // Material Table exists because some field here resolved it into being
+  // (see BC.resolveMaterial/BC.unlinkMaterialApplication). The checkbox
+  // reads/writes that material's patternSensitive flag, so checking it here
+  // is the same edit as checking it in the Material preview's detail editor.
+  // data-application is the Application this field itself represents.
 
-  function initMaterialSelects(root) {
-    root.querySelectorAll('.material-select[data-path]').forEach(select => {
-      const path = select.dataset.path;
-      select.addEventListener('change', () => {
-        BC.set(path, select.value === '' ? null : select.value);
+  const MATERIALS_DATALIST_ID = 'materials-datalist';
+
+  function initMaterialFields(root) {
+    root.querySelectorAll('.material-field[data-path]').forEach(field => {
+      const path = field.dataset.path;
+      const application = field.dataset.application;
+      const input = field.querySelector('.material-input');
+      const checkbox = field.querySelector('.material-pattern-input');
+      input.setAttribute('list', MATERIALS_DATALIST_ID);
+
+      // Commit on change (blur/Enter/datalist pick), not on every keystroke —
+      // otherwise a new Material Table row would get created on each
+      // character typed.
+      input.addEventListener('change', () => {
+        const previousId = BC.get(path);
+        if (previousId) BC.unlinkMaterialApplication(previousId, application);
+
+        const name = input.value.trim();
+        if (!name) {
+          BC.set(path, null);
+          return;
+        }
+        const id = BC.resolveMaterial(application, name, checkbox.checked);
+        BC.set(path, id);
+      });
+
+      checkbox.addEventListener('change', () => {
+        const id = BC.get(path);
+        if (id) BC.updateMaterial(id, { patternSensitive: checkbox.checked });
+        // If no material is linked yet (name not committed), the checked
+        // state just waits in the DOM and is picked up as the initial
+        // patternSensitive value whenever the name field's change handler
+        // above creates the material.
       });
     });
   }
 
-  function renderMaterialSelects(root) {
-    root.querySelectorAll('.material-select[data-path]').forEach(select => {
-      const path = select.dataset.path;
-      const application = select.dataset.application;
+  function renderMaterialFields(root) {
+    // One shared datalist of every material name defined anywhere in the
+    // job, deduped, used by every material field regardless of Application.
+    let datalist = document.getElementById(MATERIALS_DATALIST_ID);
+    if (!datalist) {
+      datalist = document.createElement('datalist');
+      datalist.id = MATERIALS_DATALIST_ID;
+      document.body.appendChild(datalist);
+    }
+    const seen = new Set();
+    const names = BC.state.materials.filter(m => {
+      const key = m.name.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    datalist.innerHTML = names.map(m => `<option value="${escapeHtml(m.name)}"></option>`).join('');
+
+    root.querySelectorAll('.material-field[data-path]').forEach(field => {
+      const path = field.dataset.path;
+      const input = field.querySelector('.material-input');
+      const checkbox = field.querySelector('.material-pattern-input');
+
       const current = BC.get(path);
-      const options = BC.materialsFor(application);
-      select.innerHTML = '<option value="">None Specified</option>' +
-        options.map(m => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
-      select.value = current || '';
+      const material = current ? BC.materialById(current) : null;
+      if (document.activeElement !== input) input.value = material ? material.name : '';
+      // Only sync the checkbox down from state when a material is actually
+      // linked — otherwise a stray BC.notify() (from unrelated state changes)
+      // would stomp a pre-check the user made before typing a name yet.
+      if (material) checkbox.checked = !!material.patternSensitive;
     });
   }
 
@@ -210,7 +271,7 @@ const SharedInputs = (function () {
     initDimPairs(root);
     initButtonGroups(root);
     initCheckRows(root);
-    initMaterialSelects(root);
+    initMaterialFields(root);
     render(root);
   }
 
@@ -219,7 +280,7 @@ const SharedInputs = (function () {
     renderDimPairs(root);
     renderButtonGroups(root);
     renderCheckRows(root);
-    renderMaterialSelects(root);
+    renderMaterialFields(root);
     renderPatternDirection(root);
     renderConditionals(root);
   }

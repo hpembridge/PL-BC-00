@@ -7,7 +7,70 @@
 
 <body>
   <div class="preview-pad">
-    <div class="cut-instructions" id="cut-instructions"></div>
+    <p class="material-empty" id="material-detail-empty" hidden>
+      No materials yet — assign one in the sections on the left, or add a row in the table below.
+    </p>
+
+    <div class="material-detail" id="material-detail-fields">
+      <div class="form-group">
+        <label class="form-label">Material Name</label>
+        <input type="text" class="form-input" id="material-detail-name" placeholder="Material name" />
+      </div>
+
+      <div class="material-detail-row">
+        <label class="check-row" id="material-detail-pattern-row">
+          <input type="checkbox" id="material-detail-pattern" />
+          Pattern Sensitive
+        </label>
+        <div class="form-group material-detail-rollwidth">
+          <label class="form-label">Roll Width</label>
+          <input type="number" min="0" class="form-input" id="material-detail-rollwidth" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Orientation</label>
+          <!-- Icon-only segmented toggle, same pattern as 00-INTAKE's
+               Portrait/Landscape control — landscape first, portrait second. -->
+          <div class="seg-toggle" id="material-detail-orientation">
+            <button type="button" class="seg-toggle-btn" data-value="landscape" aria-label="Landscape" title="Landscape">
+              <i class="fa-regular fa-image-landscape"></i>
+            </button>
+            <button type="button" class="seg-toggle-btn" data-value="portrait" aria-label="Portrait" title="Portrait">
+              <i class="fa-regular fa-image-portrait"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- One tab per Application this material is tagged with (a material
+           used for both Slide Pocket and Interior Board Wrap shows both) —
+           switching tabs changes which Application's calculated cut
+           dimension the roll diagram below tiles. See BC.cutDimensionsFor()
+           in bindery-calculator.js for the per-Application width/height
+           formulas, and material-tab.js's renderApplicationTabs(). -->
+      <div class="btn-group material-application-tabs" id="material-application-tabs"></div>
+
+      <!-- Roll width x 1 yard cross-section — illustrative only (see
+           material-tab.js for the tiling math this is driven by). Tiles the
+           selected Application's calculated cut dimension (BC.cutDimensionsFor)
+           as many whole pieces as fit across the roll width (width can't
+           overflow — the remainder is waste) and down a 1-yard reference
+           length (height CAN overflow past that line). -->
+      <div class="roll-diagram" id="roll-diagram">
+        <div class="roll-ruler-top" id="roll-ruler-top">
+          <span class="roll-ruler-label" id="roll-width-label">Roll width: 54"</span>
+        </div>
+        <div class="roll-diagram-body">
+          <div class="roll-ruler-side">
+            <span class="roll-ruler-side-label">36" (1 yard)</span>
+          </div>
+          <div class="roll-grid" id="roll-grid"></div>
+        </div>
+        <div class="roll-diagram-footer">
+          <span class="roll-yardage-label" id="roll-yardage-label">—</span>
+          <span class="roll-waste-label" id="roll-waste-label"></span>
+        </div>
+      </div>
+    </div>
   </div>
 </body>
 

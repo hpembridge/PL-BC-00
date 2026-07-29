@@ -1,47 +1,52 @@
 // ── Material Table ──
-// Add/edit/remove this job's materials — the source of truth every
-// center-panel material dropdown reads from and writes back to (see
-// BC.materialsFor / BC.updateMaterial / BC.removeMaterial in
-// bindery-calculator.js). Rebuilding the whole tbody on every change would
-// steal focus mid-keystroke, so render() only rebuilds rows when the set of
-// row ids actually changes (add/delete); an in-place edit just updates
-// values on the existing row.
+// The roster of this job's materials — Material Name / Application / Total
+// Yardage / Waste, read-only here (editing Name, Pattern Sensitive, and Roll
+// Width happens in the detail editor above — see material-tab.js/html, which
+// this shares BC.state with). Built entirely from what's assigned in
+// bc-inputs — there's no standalone "add material" control; a row exists
+// only because some field's material resolved into it (BC.resolveMaterial)
+// and disappears once no field references it (BC.unlinkMaterialApplication).
+// A material used by more than one Application (e.g. the same "Holliston
+// Arrestox Navy" assigned to both Slide Pocket and Tabs) is a single row
+// listing every Application it's tagged with, not one row per Application.
+// Clicking a row (or its eye icon) selects it, driving the detail
+// editor + roll diagram above via BC.selectMaterial. Rows have no inputs of
+// their own, so the whole tbody can simply be re-rendered on every
+// BC.notify() without worrying about stealing focus.
 
 document.addEventListener('DOMContentLoaded', function () {
   const tbody = document.getElementById('material-table-body');
   if (!tbody) return;
 
-  const addApplicationSelect = document.getElementById('material-add-application');
-  const addNameInput = document.getElementById('material-add-name');
-  const addPatternCheckbox = document.getElementById('material-add-pattern');
-  const addRollSizeInput = document.getElementById('material-add-rollsize');
-  const addBtn = document.getElementById('material-add-btn');
-
-  addApplicationSelect.innerHTML = BC.APPLICATIONS
-    .map(a => `<option value="${a}">${a}</option>`).join('');
-
-  function rollSizeFlag(m) {
-    return m.rollSize !== 54 ? '<span class="rollsize-flag" title="Non-default roll size">≠ 54&quot;</span>' : '';
+  function round2(n) {
+    return Math.round(n * 100) / 100;
   }
 
-  function rowHtml(m) {
+  // Same tiling math as material-tab.js's roll diagram (BC.yardageStatsForMaterial
+  // — tiles the job's fixed figure size across this material's roll, in
+  // whichever orientation it's set to), so the table and diagram always agree.
+  function yardageAndWaste(m) {
+    const stats = BC.yardageStatsForMaterial(m);
+    if (stats.columns === 0) return { yardage: '—', waste: 'Roll too narrow' };
+    return {
+      yardage: `${stats.totalYards} yd`,
+      waste: stats.wasteWidth > 0 ? `${round2(stats.wasteWidth)}" x ${stats.totalYards} yd` : 'None',
+    };
+  }
+
+  function rowHtml(m, selectedId) {
+    const selected = m.id === selectedId;
+    const { yardage, waste } = yardageAndWaste(m);
+    const applicationText = m.applications.join(', ');
     return `
-      <tr data-id="${m.id}">
-        <td class="col-application">
-          <select class="form-select row-application">
-            ${BC.APPLICATIONS.map(a => `<option value="${a}" ${a === m.application ? 'selected' : ''}>${a}</option>`).join('')}
-          </select>
+      <tr data-id="${m.id}" class="${selected ? 'selected' : ''}">
+        <td class="col-select">
+          <input type="radio" class="row-select" name="material-table-select" aria-label="View ${SharedInputs.escapeHtml(m.name)}" ${selected ? 'checked' : ''} />
         </td>
-        <td class="col-name"><input type="text" class="form-input row-name" value="${SharedInputs.escapeHtml(m.name)}" /></td>
-        <td class="col-pattern" style="text-align: center">
-          <input type="checkbox" class="row-pattern" ${m.patternSensitive ? 'checked' : ''} />
-        </td>
-        <td class="col-rollsize">
-          <div class="rollsize-cell">
-            <input type="number" min="0" class="form-input row-rollsize" value="${m.rollSize}" />
-            ${rollSizeFlag(m)}
-          </div>
-        </td>
+        <td class="col-name"><strong>${SharedInputs.escapeHtml(m.name)}</strong></td>
+        <td class="col-application"><em>${SharedInputs.escapeHtml(applicationText)}</em></td>
+        <td class="col-yardage">${yardage}</td>
+        <td class="col-waste">${waste}</td>
         <td class="col-delete"><button type="button" class="row-delete" aria-label="Delete material">&times;</button></td>
       </tr>
     `;
@@ -49,81 +54,35 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function wireRow(tr) {
     const id = tr.dataset.id;
-    tr.querySelector('.row-application').addEventListener('change', e => {
-      BC.updateMaterial(id, { application: e.target.value });
+    tr.addEventListener('click', e => {
+      if (e.target.closest('.row-delete')) return;
+      BC.selectMaterial(id);
     });
-    tr.querySelector('.row-name').addEventListener('input', e => {
-      BC.updateMaterial(id, { name: e.target.value });
+    // Explicit listener too, so keyboard arrow-key navigation between radios
+    // in the group (which fires 'change' without a 'click' on the row)
+    // still selects the row, not just a mouse click anywhere on it.
+    tr.querySelector('.row-select').addEventListener('change', () => {
+      BC.selectMaterial(id);
     });
-    tr.querySelector('.row-pattern').addEventListener('change', e => {
-      BC.updateMaterial(id, { patternSensitive: e.target.checked });
-    });
-    tr.querySelector('.row-rollsize').addEventListener('input', e => {
-      BC.updateMaterial(id, { rollSize: e.target.value === '' ? 54 : Number(e.target.value) });
-    });
-    tr.querySelector('.row-delete').addEventListener('click', () => {
+    tr.querySelector('.row-delete').addEventListener('click', e => {
+      e.stopPropagation();
       BC.removeMaterial(id);
     });
   }
 
-  function updateRowValues(tr, m) {
-    const appSelect = tr.querySelector('.row-application');
-    if (document.activeElement !== appSelect) appSelect.value = m.application;
-
-    const nameInput = tr.querySelector('.row-name');
-    if (document.activeElement !== nameInput) nameInput.value = m.name;
-
-    tr.querySelector('.row-pattern').checked = m.patternSensitive;
-
-    const rollInput = tr.querySelector('.row-rollsize');
-    if (document.activeElement !== rollInput) rollInput.value = m.rollSize;
-
-    const cell = tr.querySelector('.rollsize-cell');
-    const existingFlag = cell.querySelector('.rollsize-flag');
-    const nonDefault = m.rollSize !== 54;
-    if (nonDefault && !existingFlag) {
-      cell.insertAdjacentHTML('beforeend', rollSizeFlag(m));
-    } else if (!nonDefault && existingFlag) {
-      existingFlag.remove();
-    }
-  }
-
   function render() {
     const materials = BC.state.materials;
-    const existingRows = Array.from(tbody.querySelectorAll('tr[data-id]'));
-    const existingIds = existingRows.map(r => r.dataset.id);
-    const currentIds = materials.map(m => m.id);
-    const sameSet = existingIds.length === currentIds.length && existingIds.every((id, i) => id === currentIds[i]);
+    // Same "effective selection" fallback as material-tab.js: if nothing (or
+    // nothing valid) is selected, the first row reads as selected.
+    const selectedId = materials.find(m => m.id === BC.state.ui.selectedMaterialId)
+      ? BC.state.ui.selectedMaterialId
+      : (materials[0] ? materials[0].id : null);
 
-    if (!sameSet) {
-      tbody.innerHTML = materials.length
-        ? materials.map(rowHtml).join('')
-        : '<tr class="material-table-empty"><td colspan="5">No materials yet — add one below.</td></tr>';
-      tbody.querySelectorAll('tr[data-id]').forEach(wireRow);
-    } else {
-      existingRows.forEach(tr => {
-        const m = materials.find(mm => mm.id === tr.dataset.id);
-        if (m) updateRowValues(tr, m);
-      });
-    }
+    tbody.innerHTML = materials.length
+      ? materials.map(m => rowHtml(m, selectedId)).join('')
+      : '<tr class="material-table-empty"><td colspan="6">No materials yet — assign one in the sections on the left.</td></tr>';
+    tbody.querySelectorAll('tr[data-id]').forEach(wireRow);
   }
-
-  addBtn.addEventListener('click', () => {
-    const name = addNameInput.value.trim();
-    if (!name) {
-      addNameInput.focus();
-      return;
-    }
-    BC.addMaterial({
-      application: addApplicationSelect.value,
-      name,
-      patternSensitive: addPatternCheckbox.checked,
-      rollSize: addRollSizeInput.value === '' ? 54 : Number(addRollSizeInput.value),
-    });
-    addNameInput.value = '';
-    addPatternCheckbox.checked = false;
-    addRollSizeInput.value = '54';
-  });
 
   BC.subscribe(render);
   render();

@@ -7,11 +7,9 @@ document.addEventListener('DOMContentLoaded', function () {
   const section = document.getElementById('section-overs');
   if (!section) return;
 
-  const jobQtyEl = document.getElementById('overs-job-qty');
   const input = document.getElementById('overs-input');
   const totalEl = document.getElementById('overs-total');
 
-  jobQtyEl.textContent = MOCK_PRODUCTION_CONFIG.jobQuantity;
   input.value = BC.state.overs ?? '';
 
   input.addEventListener('input', () => {
@@ -19,7 +17,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   function render() {
-    totalEl.textContent = MOCK_PRODUCTION_CONFIG.jobQuantity + (BC.state.overs || 0);
+    totalEl.textContent = BC.totalQuantity();
   }
 
   BC.subscribe(render);

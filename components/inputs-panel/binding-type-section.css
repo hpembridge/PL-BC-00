@@ -17,6 +17,53 @@
 
 .icon-btn:hover { color: var(--text-primary); }
 
+/* ── Binding Type cards ──
+   Each binding type (Corners, Tabs, Slide Pocket, Rings, Screwpost, Cord)
+   gets its own bordered card — Present/Wrapped/Size read as pills (see
+   .bt-pill), material/opening-position/style/tube stay as regular editable
+   form fields within the same card. */
+
+.bt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-tertiary);
+  border-radius: var(--border-radius-md);
+}
+
+.bt-card-title {
+  font-size: var(--fontsize-body-md);
+  font-weight: var(--font-weight-book);
+  color: var(--text-primary);
+}
+
+.bt-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.bt-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 16px;
+  border-radius: var(--border-radius-full);
+  background: var(--status-info-bg);
+  border: 1px solid var(--interactive-default);
+  color: var(--text-primary);
+  font-size: var(--fontsize-body-sm);
+  font-weight: var(--font-weight-light);
+  white-space: nowrap;
+}
+
+#bt-hidden-screwpost-subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 /* ── Edit Job Details flyout ── */
 
 .flyout-overlay {

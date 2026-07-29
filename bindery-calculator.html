@@ -16,12 +16,11 @@
   <link rel="stylesheet" href="components/shared-inputs.css" />
   <link rel="stylesheet" href="components/left-rail/left-rail.css" />
   <link rel="stylesheet" href="components/inputs-panel/overs-section.css" />
-  <link rel="stylesheet" href="components/inputs-panel/construction-section.css" />
   <link rel="stylesheet" href="components/inputs-panel/exterior-section.css" />
   <link rel="stylesheet" href="components/inputs-panel/board-section.css" />
   <link rel="stylesheet" href="components/inputs-panel/interior-section.css" />
   <link rel="stylesheet" href="components/inputs-panel/binding-type-section.css" />
-  <link rel="stylesheet" href="components/preview-panel/construction-tab.css" />
+  <link rel="stylesheet" href="components/settings/settings-panel.css" />
   <link rel="stylesheet" href="components/preview-panel/material-tab.css" />
   <link rel="stylesheet" href="components/preview-panel/material-table.css" />
 
@@ -50,8 +49,15 @@
         <span id="bc-job-number">—</span>
         <span id="bc-job-name">—</span>
       </h6>
-      <button type="button" class="btn-secondary" id="edit-job-details-btn">Edit Job Details</button>
+      <div class="bc-job-header-actions">
+        <button type="button" class="btn-secondary" id="edit-job-details-btn">Edit Job Details</button>
+        <button type="button" class="icon-btn" id="settings-btn" aria-label="Settings">
+          <i class="fa-solid fa-gear"></i>
+        </button>
+      </div>
     </div>
+
+    <div data-include="components/settings/settings-panel.html"></div>
 
     <div class="bc-shell">
 
@@ -64,26 +70,20 @@
         <!-- ── CENTER PANEL — inputs ── -->
         <div class="bc-inputs" id="bc-inputs">
           <div data-include="components/inputs-panel/overs-section.html"></div>
-          <div data-include="components/inputs-panel/construction-section.html"></div>
-          <div data-include="components/inputs-panel/exterior-section.html"></div>
-          <div data-include="components/inputs-panel/board-section.html"></div>
-          <div data-include="components/inputs-panel/interior-section.html"></div>
           <div data-include="components/inputs-panel/binding-type-section.html"></div>
+          <div data-include="components/inputs-panel/board-section.html"></div>
+          <div data-include="components/inputs-panel/exterior-section.html"></div>
+          <div data-include="components/inputs-panel/interior-section.html"></div>
         </div>
 
       </div>
 
-      <!-- ── RIGHT PANEL — live preview + report controls ── -->
+      <!-- ── RIGHT PANEL — live preview + report controls ──
+           Material is the only preview now (Construction tab removed) — no
+           tab bar needed, just the one panel. ── -->
       <div class="bc-preview">
-        <div class="bc-preview-tabs">
-          <button class="bc-preview-tab active" id="bc-tab-btn-construction" onclick="switchPreviewTab('construction')">Construction</button>
-          <button class="bc-preview-tab" id="bc-tab-btn-material" onclick="switchPreviewTab('material')">Material</button>
-        </div>
         <div class="bc-preview-body">
-          <div class="bc-preview-panel active" id="bc-tab-construction">
-            <div data-include="components/preview-panel/construction-tab.html"></div>
-          </div>
-          <div class="bc-preview-panel" id="bc-tab-material">
+          <div class="bc-preview-panel active" id="bc-tab-material">
             <div data-include="components/preview-panel/material-tab.html"></div>
             <div data-include="components/preview-panel/material-table.html"></div>
           </div>

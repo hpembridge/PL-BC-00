@@ -1,67 +1,185 @@
-/* .preview-pad is shared with construction-tab.css (loaded globally by the
-   shell, like every other stylesheet here) — not redefined here. */
+/* .preview-pad is defined once here (construction-tab.css, which used to
+   also share it, has been removed along with the Construction tab). */
 
-.cut-instructions {
+.preview-pad {
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 20px;
 }
 
-.cut-empty {
+.material-empty {
   font-size: var(--fontsize-body-sm);
   color: var(--text-tertiary);
   line-height: 1.5;
 }
 
-.cut-card {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--border-radius-md);
-  padding: 12px;
+.material-detail {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
 }
 
-.cut-card-header {
+.material-detail-row {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-size: var(--fontsize-body-sm);
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
 }
 
-.cut-card-application {
-  font-weight: var(--font-weight-semibold);
-  color: var(--text-primary);
-}
+.material-detail-rollwidth { max-width: 120px; }
 
-.cut-card-meta {
-  color: var(--text-tertiary);
-  text-align: right;
-}
+/* ── Orientation — icon-only segmented toggle ──
+   Same control pattern as 00-INTAKE's Portrait/Landscape toggle (a
+   .seg-toggle wrapper around two icon buttons), styled to match this app's
+   .btn-group-option active treatment (solid fill, not just a color change). */
 
-.cut-roll {
-  height: 40px;
-  border-radius: var(--border-radius-sm);
-  background: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.04) 0 8px, transparent 8px 16px);
+.seg-toggle {
+  display: inline-flex;
   border: 1px solid var(--border-subtle);
+  border-radius: var(--border-radius-sm);
+  overflow: hidden;
+  width: fit-content;
+}
+
+.seg-toggle-btn {
+  border: none;
+  background: var(--bg-surface);
+  color: var(--text-tertiary);
+  padding: 8px 12px;
+  font-size: var(--fontsize-body-md);
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.seg-toggle-btn + .seg-toggle-btn {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.seg-toggle-btn:hover { color: var(--text-primary); }
+
+.seg-toggle-btn.active {
+  background: var(--interactive-default);
+  color: var(--color-white);
+}
+
+/* ── Roll diagram: roll width x 1 yard cross-section ──
+   Illustrative only — see material-tab.js, which tiles the job's fixed
+   figure size across the roll: whole columns fit within the roll width
+   (leftover becomes the trailing .roll-waste strip, width can't overflow),
+   whole rows are stacked down a 36" (1 yard) reference length and CAN
+   overflow past that line when the piece height doesn't divide evenly into
+   it (see .roll-yard-line, the dashed marker that makes that overflow
+   visible even mid-row). Both axes share a single px-per-inch scale (set in
+   material-tab.js) so tiles keep their true aspect ratio — row heights, tile
+   widths, and the grid's own width are all set inline from JS in px. */
+
+.roll-diagram {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--border-radius-md);
+  padding: 16px;
+  background: var(--bg-surface);
+}
+
+.roll-ruler-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  margin-left: 64px;
+  /* aligns with the roll grid, past the side ruler column */
+}
+
+.roll-ruler-top::before,
+.roll-ruler-top::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--text-tertiary);
+}
+
+.roll-ruler-label {
+  font-size: var(--fontsize-body-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.roll-diagram-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.roll-ruler-side {
+  width: 56px;
+  height: 216px; /* 36in x 6px/in — matches material-tab.js's PX_PER_INCH */
+  border-right: 1px solid var(--text-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.roll-ruler-side-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: var(--fontsize-body-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.roll-grid {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--border-radius-sm);
   overflow: hidden;
 }
 
-.cut-region {
+/* Dashed marker at the 36" (1 yard) line — only added by JS when the grid's
+   actual height overflows past it, so it's obvious even when that happens
+   mid-row rather than on a row boundary. */
+.roll-yard-line {
   position: absolute;
-  top: 0;
-  bottom: 0;
   left: 0;
-  border-right: 2px dashed rgba(0, 0, 0, 0.35);
+  right: 0;
+  border-top: 1px dashed var(--text-tertiary);
+  pointer-events: none;
 }
 
-.cut-region.pattern-sensitive {
-  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.4) 0 6px, transparent 6px 12px);
+.roll-grid-row {
+  display: flex;
 }
 
-.cut-direction {
-  font-size: 11px;
-  color: var(--text-tertiary);
+.roll-tile {
+  background: var(--status-info-bg);
+  border-right: 1px solid var(--interactive-default);
+  border-bottom: 1px solid var(--interactive-default);
+  transition: width 0.15s;
 }
+
+.roll-tile:last-of-type { border-right: none; }
+
+.roll-waste {
+  background: var(--status-warning-bg);
+  border-left: 2px solid var(--status-warning-border);
+  transition: width 0.15s;
+  flex-shrink: 0;
+}
+
+.roll-diagram.pattern-sensitive .roll-tile {
+  background-image: repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.15) 0 6px, transparent 6px 12px);
+}
+
+.roll-diagram-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: var(--fontsize-body-sm);
+  color: var(--text-secondary);
+}
+
+.roll-waste-label { color: var(--status-warning-border); }

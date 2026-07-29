@@ -52,6 +52,12 @@ body {
   background-color: var(--bg-surface);
 }
 
+.bc-job-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .job-title-row {
   display: flex;
   align-items: center;
@@ -172,6 +178,7 @@ body {
   background: var(--bg-surface);
   border: 1px solid var(--border-tertiary);
   border-radius: var(--border-radius-md);
+  margin-top: 8px;
 }
 
 /* ── Right preview panel ── */
