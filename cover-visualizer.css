@@ -512,6 +512,7 @@ body {
 
 .cv-shape-reveal {
   background: var(--color-gold-200);
+  border-radius: 4px;
 }
 
 .cv-shape-liner {

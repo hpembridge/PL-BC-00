@@ -591,12 +591,6 @@
         container.appendChild(revealRow);
       }
     });
-
-    if (state.panels.every((p) => p.material !== 'woodshop')) {
-      const note = el('div', 'cv-board-material-note');
-      note.textContent = 'Davey/plastic boards are fully wrapped — no exposed reveal.';
-      container.appendChild(note);
-    }
   }
 
   // ── Insert Sizes panel (per-panel width + chain link, shared height) ──
@@ -839,7 +833,7 @@
   function init() {
     seedFromCalculator();
     document.getElementById('cv-job-label').textContent =
-      '(' + state.jobNumber + ') ' + state.jobName + ' — ' + state.panelCount + '-panel, held by ' + state.heldBy;
+      '(' + state.jobNumber + ') ' + state.jobName;
     rebuildAll();
     initZoom();
     applyZoom();
