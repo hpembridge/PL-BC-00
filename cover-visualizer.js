@@ -52,7 +52,6 @@
 
   const DEFAULT_COLORS = {
     board: '#ffffff',
-    insertGuide: '#959595',
     reveal: '#ffdb8e',
     liner: '#ffffff',
     interiorBoard: '#eeeeee',
@@ -84,7 +83,7 @@
     jobNumber: '',
     jobName: '',
     visible: {
-      bleed: false, board: true, insertGuide: true, reveal: true,
+      board: true, reveal: true,
       spine: true, treatment: true,
     },
     colors: Object.assign({}, DEFAULT_COLORS),
@@ -312,18 +311,10 @@
     stage.style.width = px(outerW);
     stage.style.height = px(outerH);
 
-    // z0 — Material Bleed: outermost roll/wrap boundary.
-    const bleed = el('div', 'cv-layer cv-shape-bleed', {
-      left: 0, top: 0, width: px(outerW), height: px(outerH),
-      display: state.visible.bleed ? '' : 'none',
-    });
-    bleed.dataset.layer = 'bleed';
-    stage.appendChild(bleed);
-
     // "Stage" = the Flat Cover Size rect, inset by materialWrap on every side.
     const stageX = wrap, stageY = wrap;
 
-    // z1 — Board Outline: every board side by side, gaps between them.
+    // z0 — Board Outline: every board side by side, gaps between them.
     const boardOutline = el('div', 'cv-layer cv-shape-board', {
       left: px(stageX), top: px(stageY), width: px(flatW), height: px(flatH), overflow: 'hidden',
       background: c.board, display: state.visible.board ? '' : 'none',
@@ -331,8 +322,8 @@
     boardOutline.dataset.layer = 'board';
     stage.appendChild(boardOutline);
 
-    // Per-panel slot geometry, reused by insert guides, liner/center,
-    // interior boards, and wrapped panels below.
+    // Per-panel slot geometry, reused by interior boards and wrapped panels
+    // below.
     const slots = state.panels.map((p, i) => ({
       x: stageX + in2px(g.boardXIn[i]) + offH,
       y: stageY + offV,
@@ -341,17 +332,7 @@
       isWrapped: i >= state.interiorBoardCount && i < state.interiorBoardCount + state.wrappedCount,
     }));
 
-    // z2 — Insert Guides: dashed reference rect inside each board.
-    slots.forEach((slot) => {
-      const guide = el('div', 'cv-layer cv-shape-insert-guide', {
-        left: px(slot.x), top: px(slot.y), width: px(slot.w), height: px(insertH),
-        borderColor: c.insertGuide, display: state.visible.insertGuide ? '' : 'none',
-      });
-      guide.dataset.layer = 'insert-guide';
-      stage.appendChild(guide);
-    });
-
-    // z3 — Cover Material Reveal: one continuous piece of wrap material per
+    // z1 — Cover Material Reveal: one continuous piece of wrap material per
     // gap, running from one board's reveal edge, through the gap, to the
     // next board's reveal edge — so it still shows through the gap when the
     // Spine layer is hidden. Full board width on a side when that panel is
@@ -371,7 +352,7 @@
       stage.appendChild(revealEl);
     }
 
-    // z4 — Liner / Center (read-only — see linerCenterMode()). If any panel
+    // z2 — Liner / Center (read-only — see linerCenterMode()). If any panel
     // isn't covered by an Interior Board or Wrapped Panel, the whole
     // interior is one continuous Liner sheet (whatever's covering the other
     // panels renders on top of it). Once every panel IS covered, only a
@@ -399,7 +380,7 @@
       }
     }
 
-    // z5 — Spine: one embossed groove per gap, width = Center Gap. Not a
+    // z3 — Spine: one embossed groove per gap, width = Center Gap. Not a
     // material of its own — it's the cover material (the Reveal layer,
     // directly beneath) pressed into a groove, so it's shaded rather than
     // filled with a flat color (see .cv-shape-spine).
@@ -413,7 +394,7 @@
       stage.appendChild(spine);
     }
 
-    // z6-8 — Interior Boards (+ Corners/Tabs) and Wrapped Panels, on top.
+    // z4-6 — Interior Boards (+ Corners/Tabs) and Wrapped Panels, on top.
     slots.forEach((slot) => {
       if (slot.isInteriorBoard) {
         const board = el('div', 'cv-layer cv-shape-panel', {
@@ -656,10 +637,8 @@
 
   // ── Layers panel (visibility + color) ──
   const LAYER_DEFS = [
-    { id: 'bleed', label: 'Material Bleed', colorKey: null },
-    { id: 'board', label: 'Board Outline', colorKey: 'board' },
-    { id: 'insertGuide', label: 'Insert Guides', colorKey: 'insertGuide' },
-    { id: 'reveal', label: 'Cover Material Reveal', colorKey: 'reveal' },
+    { id: 'board', label: 'Board', colorKey: 'board' },
+    { id: 'reveal', label: 'Cover Material / Sailcloth Reveal', colorKey: 'reveal' },
     { id: 'spine', label: 'Spine', colorKey: null },
   ];
 

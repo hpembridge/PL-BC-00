@@ -498,16 +498,9 @@ body {
   display: none !important;
 }
 
-.cv-shape-bleed {
-}
-
 .cv-shape-board {
   background: var(--color-white);
   border-radius: 4px;
-}
-
-.cv-shape-insert-guide {
-  background: rgb(0 0 0 / 0.02);
 }
 
 .cv-shape-reveal {
