@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cover Visualizer — Bindery Calculator</title>
+  <title>Cover Visualizer</title>
   <script src="https://kit.fontawesome.com/da08280601.js" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="shared/css/design-tokens.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -21,7 +21,7 @@
 
       <!-- ── LEFT: Variables (editable dimensions + board material) ── -->
       <aside class="cv-sidebar cv-sidebar-left">
-        <span id="cv-job-label" class="cv-job-label">—</span>
+        <span class="cv-job-label">Cover Visualizer</span>
 
         <div class="cv-panel">
           <div class="cv-panel-header">Variables</div>
@@ -52,10 +52,21 @@
           <span id="cv-zoom-label" class="cv-zoom-label">100%</span>
           <button type="button" class="cv-zoom-btn" id="cv-zoom-in" aria-label="Zoom in">+</button>
           <button type="button" class="cv-zoom-btn cv-zoom-reset" id="cv-zoom-reset">Reset</button>
+          <button type="button" class="cv-zoom-btn cv-zoom-reset" id="cv-fold-toggle">Close</button>
         </div>
         <div class="cv-stage-scroll">
           <div id="cv-stage-scale">
             <div id="cv-stage"><!-- populated by JS --></div>
+            <!-- Fold preview (2-panel jobs only, for now): two clipped
+                 windows, each showing a live clone of #cv-stage, hinged and
+                 rotated in 3D at the spine centerline. See updateFoldView()
+                 in cover-visualizer.js. Hidden/unused otherwise. -->
+            <div id="cv-fold-left" class="cv-fold-group cv-fold-left">
+              <div class="cv-fold-inner"></div>
+            </div>
+            <div id="cv-fold-right" class="cv-fold-group cv-fold-right">
+              <div class="cv-fold-inner"></div>
+            </div>
           </div>
         </div>
       </main>
@@ -71,11 +82,6 @@
     </div>
   </div>
 
-  <!-- Same source of truth as the Bindery Calculator itself — see
-       cover-visualizer.js, which reads MOCK_PRODUCTION_CONFIG / BC.state
-       rather than keeping its own copy of any of this data. -->
-  <script src="mock-data.js"></script>
-  <script src="bindery-calculator.js"></script>
   <script src="materials-manifest.js"></script>
   <script src="cover-visualizer.js"></script>
 </body>

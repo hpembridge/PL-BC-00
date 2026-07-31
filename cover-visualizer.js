@@ -6,12 +6,9 @@
 // toggle-able (and re-colorable) from the Layers panel, with dimensions,
 // panel count, and per-panel board material editable from the left sidebar.
 //
-// Deliberately its own HTML/CSS/JS rather than another Bindery Calculator
-// preview tab: it reads MOCK_PRODUCTION_CONFIG and BC.state (loaded via the
-// <script> tags in cover-visualizer.html, same files bindery-calculator.html
-// uses) once, as seed values, but keeps its own local, editable copy from
-// then on — this is a visual sandbox, not a second writer of the
-// calculator's real state.
+// Deliberately its own HTML/CSS/JS, fully self-contained — no dependency on
+// a job record or shared calculator state; everything starts from sensible
+// hardcoded defaults (see initDefaults()) and is edited locally from there.
 //
 // Inches → px: 72px per inch (Healey's Figma variables were set up the same
 // way — e.g. Insert Width 612px = 8.5in × 72).
@@ -21,15 +18,6 @@
 
   const PX_PER_IN = 72;
   const in2px = (inches) => inches * PX_PER_IN;
-
-  // Mirrors BC's internal measureValue() (not exposed on the BC object) —
-  // every {value, custom, customValue} measure field in state follows this
-  // same shape.
-  function measureVal(measure, fallback) {
-    const raw = measure && measure.custom ? measure.customValue : measure && measure.value;
-    const n = Number(raw);
-    return raw !== null && raw !== undefined && raw !== '' && !Number.isNaN(n) ? n : fallback;
-  }
 
   // Fixed corner-miter size — no state field drives this today (the Figma
   // frame hardcodes 90px/1.25in regardless of insert size), so it's kept as
@@ -41,6 +29,13 @@
   // of it is covered (Interior Board or Wrapped Panel) — same height as a
   // full Liner sheet, but only Center Gap + 2in wide.
   const CENTER_EXTRA_IN = 2;
+
+  // How far each panel swings off the flat plane in the fold preview's
+  // "closed" state — see updateFoldView()/applyFoldAngle(). 90° would put
+  // each panel edge-on to the viewer; short of that reads better as a
+  // standing, half-open book/menu. First pass only wires this up for
+  // 2-panel jobs (one hinge, at the spine centerline).
+  const FOLD_MAX_DEG = 65;
 
   // Material swatch photos (materials-manifest.js) are shot to real-world
   // scale at 9in x 12in — same in2px conversion as everything else here, so
@@ -75,26 +70,28 @@
     cover: '#ffdb8e',
     treatment: '#2d2d2d', // Corners + Tabs — mutually exclusive, so they share one material.
     panel: '#ffffff',
+    lexidePanel: '#dfe3e6',
     liner: '#ffffff',
   };
 
   // Which MATERIALS list (materials-manifest.js) each material field's
   // datalist pulls from. Per Healey: woodshop components are only for the
   // main board substrate (when a panel's set to Woodshop Component) —
-  // Interior Board, Cover Material, Corners/Tabs, Wrapped Panels, and
-  // Liner/Center all share the Bookcloth list.
+  // Interior Board, Cover Material, Corners/Tabs, Wrapped Panels, Lexide
+  // Panels, and Liner/Center all share the Bookcloth list.
   const MATERIAL_SCOPE = {
     board: 'woodshop',
     interiorBoard: 'bookcloth',
     cover: 'bookcloth',
     treatment: 'bookcloth',
     panel: 'bookcloth',
+    lexidePanel: 'bookcloth',
     liner: 'bookcloth',
   };
 
   // ── State ──
-  // Seeded once from MOCK_PRODUCTION_CONFIG / BC.state; everything from here
-  // on is edited locally in this visualizer.
+  // Everything starts from hardcoded defaults (see initDefaults()) and is
+  // edited locally in this visualizer from there.
   const state = {
     vars: {}, // materialWrapIn, insertHIn, offH, offV, centerGapIn
     panelCount: 2, // 1 | 2 | 3
@@ -106,17 +103,18 @@
     // material's) even though both start out linked together.
     panels: [],
     // How many panels (front-to-back, 0..panelCount) are Interior Boards
-    // (rigid inserts held by Corners or Tabs) vs. Wrapped Panels (flat
-    // fabric-wrapped panels, no corner/tab treatment). Not plain on/off —
-    // you can have as many of either as cover panels, but fewer; whatever's
-    // left over is Liner (or, if nothing's left over, a Center strip at
-    // each gap). interiorBoardCount + wrappedCount can never exceed
-    // panelCount.
+    // (rigid inserts held by Corners or Tabs), Wrapped Panels (flat
+    // fabric-wrapped panels, no corner/tab treatment), or Lexide Panels
+    // (rigid laminate panels, no corner/tab treatment — same shape as a
+    // Wrapped Panel, different material family). Not plain on/off for any
+    // of the three — you can have as many of each as cover panels, but
+    // fewer; whatever's left over is Liner (or, if nothing's left over, a
+    // Center strip at each gap). The three counts together can never
+    // exceed panelCount — see clampPanelTypeCounts().
     interiorBoardCount: 0,
     wrappedCount: 2,
+    lexideCount: 0,
     heldBy: 'tabs', // 'corners' | 'tabs' — mutually exclusive, driven by a single toggle
-    jobNumber: '',
-    jobName: '',
     visible: {
       board: true, reveal: true,
       spine: true, treatment: true,
@@ -132,53 +130,45 @@
       cover: { text: '', path: null },
       treatment: { text: '', path: null },
       panel: { text: '', path: null },
+      lexidePanel: { text: '', path: null },
       liner: { text: '', path: null },
     },
   };
 
-  function seedFromCalculator() {
-    const s = BC.state;
-    const bt = MOCK_PRODUCTION_CONFIG.bindingType;
-    const board = BC.primaryBoardSpec();
+  // Front/Back for 2 panels, Interior Left/Center/Right for 3, or just
+  // "Panel N" beyond that.
+  function panelLabel(panelCount, index) {
+    if (panelCount === 2) return index === 0 ? 'Front' : 'Back';
+    if (panelCount === 3) return ['Left', 'Center', 'Right'][index];
+    return 'Panel ' + (index + 1);
+  }
 
+  // Sensible hardcoded starting point — no job record or shared calculator
+  // state to seed from, so every value here is just a reasonable default
+  // the user immediately edits from.
+  function initDefaults() {
     state.vars = {
-      materialWrapIn: measureVal(s.construction.wrap, 0.75),
-      insertHIn: Number(bt.interiorBoards.insertSize.height) || 11,
-      offH: s.settings.offsets.interiorBoards.horizontal,
-      offV: s.settings.offsets.interiorBoards.vertical,
-      centerGapIn: measureVal(s.interior.centerGap, 0.75),
+      materialWrapIn: 0.75,
+      insertHIn: 11,
+      offH: 0.25,
+      offV: 0.25,
+      centerGapIn: 0.75,
     };
 
-    const seedMaterial = (board && board.material) || 'davey';
-    const seedReveal = board && board.material === 'woodshop' ? measureVal(board.woodshop.reveal, 1) : 1;
-    const seedWidth = Number(bt.interiorBoards.insertSize.width) || 8.5;
-
-    state.panelCount = MOCK_PRODUCTION_CONFIG.panelCount;
     state.panels = [];
     for (let i = 0; i < state.panelCount; i++) {
       state.panels.push({
-        material: seedMaterial, revealIn: seedReveal,
-        materialLinked: true, revealLinked: true, widthIn: seedWidth, widthLinked: true,
+        material: 'davey', revealIn: 1,
+        materialLinked: true, revealLinked: true, widthIn: 8.5, widthLinked: true,
       });
     }
-
-    state.heldBy = bt.interiorBoards.heldBy === 'corners' ? 'corners' : 'tabs';
-    // The job's real Interior Boards binding type applies to every panel;
-    // Wrapped Panels isn't enabled by default in the mock job.
-    state.interiorBoardCount = bt.interiorBoards.present ? state.panelCount : 0;
-    state.wrappedCount = Math.min(state.wrappedCount, state.panelCount - state.interiorBoardCount);
-    if (!s.interior.wrappedPanels.enabled) state.wrappedCount = 0;
-
-    state.jobNumber = MOCK_PRODUCTION_CONFIG.jobNumber;
-    state.jobName = MOCK_PRODUCTION_CONFIG.jobName;
   }
 
-  // Front/Back for 2 panels, Interior Left/Center/Right for 3 (same naming
-  // BC.panelLabel already uses elsewhere in the app), or just "Cover" for a
-  // single-panel job.
+  // "Cover" for a single-panel job, otherwise "Interior " + panelLabel()
+  // (Front/Back, Left/Center/Right, or Panel N).
   function panelDisplayLabel(i) {
     if (state.panelCount === 1) return 'Cover';
-    const label = BC.panelLabel(state.panelCount, i);
+    const label = panelLabel(state.panelCount, i);
     return state.panelCount === 2 ? label : ('Interior ' + label);
   }
 
@@ -197,20 +187,38 @@
     state.panelCount = n;
     state.interiorBoardCount = Math.min(state.interiorBoardCount, n);
     state.wrappedCount = Math.min(state.wrappedCount, n - state.interiorBoardCount);
+    state.lexideCount = Math.min(state.lexideCount, n - state.interiorBoardCount - state.wrappedCount);
+  }
+
+  // Interior Boards / Wrapped Panels / Lexide Panels share one pool
+  // (panelCount) — after changing whichever one the caller just set, pull
+  // down the OTHER two (in a fixed order) just enough to fit, rather than
+  // three separate pairwise rules that'd need to agree with each other.
+  const PANEL_TYPE_COUNT_KEYS = ['interiorBoardCount', 'wrappedCount', 'lexideCount'];
+
+  function clampPanelTypeCounts(justChanged) {
+    let total = PANEL_TYPE_COUNT_KEYS.reduce((sum, key) => sum + state[key], 0);
+    for (const key of PANEL_TYPE_COUNT_KEYS) {
+      if (key === justChanged || total <= state.panelCount) continue;
+      const reduceBy = Math.min(state[key], total - state.panelCount);
+      state[key] -= reduceBy;
+      total -= reduceBy;
+    }
   }
 
   function setInteriorBoardCount(n) {
     state.interiorBoardCount = n;
-    if (state.interiorBoardCount + state.wrappedCount > state.panelCount) {
-      state.wrappedCount = state.panelCount - state.interiorBoardCount;
-    }
+    clampPanelTypeCounts('interiorBoardCount');
   }
 
   function setWrappedCount(n) {
     state.wrappedCount = n;
-    if (state.interiorBoardCount + state.wrappedCount > state.panelCount) {
-      state.interiorBoardCount = state.panelCount - state.wrappedCount;
-    }
+    clampPanelTypeCounts('wrappedCount');
+  }
+
+  function setLexideCount(n) {
+    state.lexideCount = n;
+    clampPanelTypeCounts('lexideCount');
   }
 
   function setPanelMaterial(i, material) {
@@ -378,13 +386,13 @@
     });
   }
 
-  // "Liner" if any panel isn't Interior Board or Wrapped Panel-covered
-  // (there's a full sheet showing), "Center" if every panel is covered (only
-  // the thin strip at each gap shows), "None" if there are no gaps at all
-  // and the single panel is fully covered. Read-only — purely derived from
-  // the counts, never toggled directly.
+  // "Liner" if any panel isn't Interior Board/Wrapped Panel/Lexide Panel
+  // -covered (there's a full sheet showing), "Center" if every panel is
+  // covered (only the thin strip at each gap shows), "None" if there are no
+  // gaps at all and the single panel is fully covered. Read-only — purely
+  // derived from the counts, never toggled directly.
   function linerCenterMode() {
-    const total = state.interiorBoardCount + state.wrappedCount;
+    const total = state.interiorBoardCount + state.wrappedCount + state.lexideCount;
     if (total < state.panelCount) return 'Liner';
     return geometry().gapsCount > 0 ? 'Center' : 'None';
   }
@@ -406,6 +414,12 @@
 
     stage.style.width = px(outerW);
     stage.style.height = px(outerH);
+    // Sized explicitly (not just left to shrink-wrap #cv-stage) so the
+    // layout doesn't collapse when the fold preview hides #cv-stage and
+    // shows the two absolutely-positioned .cv-fold-group panels instead.
+    const stageScale = document.getElementById('cv-stage-scale');
+    stageScale.style.width = px(outerW);
+    stageScale.style.height = px(outerH);
 
     // "Stage" = the Flat Cover Size rect, inset by materialWrap on every side.
     const stageX = wrap, stageY = wrap;
@@ -421,14 +435,18 @@
     boardOutline.dataset.layer = 'board';
     stage.appendChild(boardOutline);
 
-    // Per-panel slot geometry, reused by interior boards and wrapped panels
-    // below.
+    // Per-panel slot geometry, reused by interior boards, wrapped panels,
+    // and lexide panels below. Order (front-to-back): Interior Boards,
+    // then Wrapped Panels, then Lexide Panels — matches the Layers panel.
     const slots = state.panels.map((p, i) => ({
       x: stageX + in2px(g.boardXIn[i]) + offH,
       y: stageY + offV,
       w: in2px(p.widthIn),
       isInteriorBoard: i < state.interiorBoardCount,
-      isWrapped: i >= state.interiorBoardCount && i < state.interiorBoardCount + state.wrappedCount,
+      isWrapped: i >= state.interiorBoardCount
+        && i < state.interiorBoardCount + state.wrappedCount,
+      isLexide: i >= state.interiorBoardCount + state.wrappedCount
+        && i < state.interiorBoardCount + state.wrappedCount + state.lexideCount,
     }));
 
     // z1 — Cover Material Reveal: one continuous piece of wrap material per
@@ -550,7 +568,8 @@
       stage.appendChild(spine);
     }
 
-    // z4-6 — Interior Boards (+ Corners/Tabs) and Wrapped Panels, on top.
+    // z4-6 — Interior Boards (+ Corners/Tabs), Wrapped Panels, and Lexide
+    // Panels, on top.
     slots.forEach((slot) => {
       if (slot.isInteriorBoard) {
         const board = el('div', 'cv-layer cv-shape-panel', Object.assign({
@@ -571,7 +590,117 @@
         }, materialStyle('panel')));
         panel.dataset.layer = 'panel';
         stage.appendChild(panel);
+      } else if (slot.isLexide) {
+        const panel = el('div', 'cv-layer cv-shape-panel', Object.assign({
+          left: px(slot.x), top: px(slot.y), width: px(slot.w), height: px(insertH),
+        }, materialStyle('lexidePanel')));
+        panel.dataset.layer = 'lexide-panel';
+        stage.appendChild(panel);
       }
+    });
+
+    updateFoldView();
+  }
+
+  // ── Fold preview (open/close) ──
+  // First pass: 2-panel jobs only (a single hinge, at the spine centerline).
+  // Rather than reworking every layer above to render into per-panel
+  // coordinate spaces, this clips two copies of the already-built flat
+  // #cv-stage into left/right "windows" (one per panel, split exactly at
+  // the spine) and rotates each window in 3D around its hinge edge — so it
+  // stays pixel-identical to the flat view at foldOpen and never drifts
+  // from whatever buildStage() just drew.
+  let foldOpen = true; // true = flat/open, false = standing/closed
+
+  function applyFoldAngle() {
+    if (state.panelCount !== 2) return;
+    const angle = foldOpen ? 0 : FOLD_MAX_DEG;
+    document.getElementById('cv-fold-left').style.transform = 'rotateY(' + (-angle) + 'deg)';
+    document.getElementById('cv-fold-right').style.transform = 'rotateY(' + angle + 'deg)';
+  }
+
+  function updateFoldView() {
+    const stage = document.getElementById('cv-stage');
+    const leftGroup = document.getElementById('cv-fold-left');
+    const rightGroup = document.getElementById('cv-fold-right');
+    const toggleBtn = document.getElementById('cv-fold-toggle');
+
+    // Only wired up for 2-panel jobs so far — everything else just shows
+    // the normal flat stage, fold button disabled.
+    const g = geometry();
+    if (state.panelCount !== 2 || g.gapsCount !== 1) {
+      stage.style.display = '';
+      leftGroup.style.display = 'none';
+      rightGroup.style.display = 'none';
+      if (toggleBtn) {
+        toggleBtn.disabled = true;
+        toggleBtn.title = 'Open/close preview is only available for 2-panel jobs (for now)';
+      }
+      return;
+    }
+    if (toggleBtn) {
+      toggleBtn.disabled = false;
+      toggleBtn.title = '';
+      toggleBtn.textContent = foldOpen ? 'Close' : 'Open';
+    }
+
+    const v = state.vars;
+    const outerW = in2px(g.outerWIn), outerH = in2px(g.outerHIn);
+    const stageX = in2px(v.materialWrapIn);
+    // The spine's centerline — same hinge a real 2-panel cover creases at.
+    const hingeX = stageX + in2px(g.boardXIn[0] + g.boardWIn[0] + v.centerGapIn / 2);
+
+    stage.style.display = 'none';
+    // Explicit 'block' (not '') — the stylesheet's .cv-fold-group rule
+    // defaults to display:none, and clearing an inline style just falls
+    // back to that class rule rather than showing the element.
+    leftGroup.style.display = 'block';
+    rightGroup.style.display = 'block';
+
+    leftGroup.style.left = px(0);
+    leftGroup.style.width = px(hingeX);
+    leftGroup.style.height = px(outerH);
+
+    rightGroup.style.left = px(hingeX);
+    rightGroup.style.width = px(outerW - hingeX);
+    rightGroup.style.height = px(outerH);
+
+    const leftInner = leftGroup.querySelector('.cv-fold-inner');
+    const rightInner = rightGroup.querySelector('.cv-fold-inner');
+    leftInner.style.width = px(outerW);
+    leftInner.style.height = px(outerH);
+    leftInner.style.left = px(0);
+    rightInner.style.width = px(outerW);
+    rightInner.style.height = px(outerH);
+    rightInner.style.left = px(-hingeX);
+
+    // Fresh clones every rebuild, rather than trying to keep two live
+    // copies in sync with #cv-stage's contents.
+    // cloneNode(true) copies inline styles too — #cv-stage itself was just
+    // set to display:none above (or already was, from a previous call), so
+    // each clone needs that display reset explicitly or it renders
+    // invisible inside its (visible) fold window.
+    const cloneForLeft = stage.cloneNode(true);
+    cloneForLeft.removeAttribute('id');
+    cloneForLeft.style.display = '';
+    leftInner.innerHTML = '';
+    leftInner.appendChild(cloneForLeft);
+
+    const cloneForRight = stage.cloneNode(true);
+    cloneForRight.removeAttribute('id');
+    cloneForRight.style.display = '';
+    rightInner.innerHTML = '';
+    rightInner.appendChild(cloneForRight);
+
+    applyFoldAngle();
+  }
+
+  function initFold() {
+    const toggleBtn = document.getElementById('cv-fold-toggle');
+    toggleBtn.addEventListener('click', () => {
+      foldOpen = !foldOpen;
+      toggleBtn.textContent = foldOpen ? 'Close' : 'Open';
+      applyFoldAngle();
     });
   }
 
@@ -954,7 +1083,8 @@
 
     // ── Wrapped Panels: flat, fabric-wrapped panels — no corner/tab
     // treatment. Also 0..panelCount, and constrained together with Interior
-    // Boards so the two never add up to more than the job's panel count.
+    // Boards and Lexide Panels so the three never add up to more than the
+    // job's panel count — see clampPanelTypeCounts().
     const wrappedRow = el('div', 'cv-heldby-row');
     wrappedRow.appendChild(Object.assign(el('span', 'cv-layer-name'), { textContent: 'Wrapped Panels' }));
     wrappedRow.lastChild.style.fontWeight = '600';
@@ -969,9 +1099,27 @@
 
     list.appendChild(wrappedRow);
 
+    // ── Lexide Panels: rigid laminate panels — same shape as a Wrapped
+    // Panel (no corner/tab treatment), different material family. Shares
+    // the same 0..panelCount pool as Interior Boards/Wrapped Panels.
+    const lexideRow = el('div', 'cv-heldby-row');
+    lexideRow.appendChild(Object.assign(el('span', 'cv-layer-name'), { textContent: 'Lexide Panels' }));
+    lexideRow.lastChild.style.fontWeight = '600';
+
+    lexideRow.appendChild(countButtonGroup(state.panelCount, state.lexideCount, (n) => {
+      setLexideCount(n);
+      buildLayersPanel();
+      buildStage();
+    }));
+
+    lexideRow.appendChild(materialRow('Lexide Panel', 'lexidePanel'));
+
+    list.appendChild(lexideRow);
+
     // ── Liner / Center — read-only, fully derived from the counts above
     // (never toggled directly): Liner whenever some panel isn't covered by
-    // an Interior Board or Wrapped Panel, Center once every panel is.
+    // an Interior Board, Wrapped Panel, or Lexide Panel; Center once every
+    // panel is.
     const linerRow = el('div', 'cv-heldby-row');
     linerRow.appendChild(Object.assign(el('span', 'cv-layer-name'), { textContent: 'Liner / Center' }));
     linerRow.lastChild.style.fontWeight = '600';
@@ -1035,13 +1183,12 @@
   }
 
   function init() {
-    seedFromCalculator();
-    document.getElementById('cv-job-label').textContent =
-      '(' + state.jobNumber + ') ' + state.jobName;
+    initDefaults();
     buildMaterialDatalists();
     rebuildAll();
     initZoom();
     applyZoom();
+    initFold();
   }
 
   init();

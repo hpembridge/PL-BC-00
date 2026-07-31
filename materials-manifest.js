@@ -48,7 +48,6 @@ window.MATERIALS = {
   // Cover Material, Corners/Tabs, Wrapped Panels, Liner/Center — share this
   // one Bookcloth list.
   bookcloth: [
-    { name: 'Arrestox Midnight Blue', path: 'images/Bookcloth/Arrestox/Midnight Blue.png' },
     { name: 'Arrestox Rich Bordeaux', path: 'images/Bookcloth/Arrestox/Rich Bordeaux.png' },
     { name: 'Arrestox Slate Blue', path: 'images/Bookcloth/Arrestox/Slate Blue.png' },
     { name: 'KFL Synt3 Acero E937', path: 'images/Bookcloth/KFL/Synt3/Acero/E937.png' },

@@ -1,8 +1,8 @@
 /* ── Cover Visualizer ──
-   Standalone experiment — visualizes the flat cover construction (board,
-   sailcloth reveal, liner, spine, wrapped panels/corners/tabs) described in
-   the Figma "Full Wrap Material Size" frame, driven by the same
-   mock-data.js / bindery-calculator.js state the rest of PL-BC-00 uses. */
+   Standalone, self-contained tool — visualizes the flat cover construction
+   (board, sailcloth reveal, liner, spine, interior boards/wrapped/lexide
+   panels/corners/tabs) described in the Figma "Full Wrap Material Size"
+   frame. State is seeded via initDefaults() in cover-visualizer.js. */
 
 * {
   box-sizing: border-box;
@@ -485,11 +485,43 @@ body {
 #cv-stage-scale {
   transform-origin: top center;
   flex-shrink: 0;
+  position: relative;
+  /* 3D space for the fold-preview groups below — a fixed distance is good
+     enough across the job sizes this tool deals with; revisit if very large
+     covers end up looking too flat/too extreme. */
+  perspective: 2200px;
 }
 
 #cv-stage {
   position: relative;
 
+}
+
+/* ── Fold preview (2-panel jobs only, for now) ──
+   Each group is a clipped "window" the width of one panel (from the outer
+   edge to the spine centerline); its .cv-fold-inner holds a full-size clone
+   of #cv-stage shifted so the correct half shows through the window. See
+   updateFoldView()/applyFoldAngle() in cover-visualizer.js. */
+.cv-fold-group {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+  display: none;
+  transition: transform 0.6s ease;
+  backface-visibility: hidden;
+}
+
+.cv-fold-group.cv-fold-left {
+  transform-origin: 100% 50%;
+}
+
+.cv-fold-group.cv-fold-right {
+  transform-origin: 0% 50%;
+}
+
+.cv-fold-inner {
+  position: absolute;
+  top: 0;
 }
 
 /* ── Layer shape primitives (sized/positioned inline via JS) ── */

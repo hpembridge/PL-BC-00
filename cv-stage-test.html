@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cover Visualizer — Stage Structure Test v3</title>
+  <style>
+    /* ── Root variables: ONLY values genuinely shared across every panel in
+       a job (the scale, center gap, offsets, shared board height — a job
+       has exactly one of each). Per-panel values (board width, reveal
+       amount) are NOT here — JS sets them directly on #cv-stage as
+       --board-w-0/1 and --reveal-w-0/1, and every layer below just
+       positions itself with calc() off those same numbers. */
+    :root {
+      --dpi: 72px;
+      --offset-h-in: 0.25;
+      --offset-v-in: 0.25;
+      --center-gap-in: 0.75;
+      --insert-h-in: 11;
+      /* shared height — every panel in a job is the same height */
+
+      --offset-h: calc(var(--offset-h-in) * var(--dpi));
+      --offset-v: calc(var(--offset-v-in) * var(--dpi));
+      --center-gap: calc(var(--center-gap-in) * var(--dpi));
+      --board-h: calc((var(--insert-h-in) + 2 * var(--offset-v-in)) * var(--dpi));
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 32px;
+      background: #f4f4f4;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 40px;
+      flex-wrap: wrap;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 16px;
+      width: 260px;
+      flex-shrink: 0;
+    }
+
+    .controls h3 {
+      margin: 0 0 8px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #888;
+    }
+
+    .controls label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .controls input[type="number"] {
+      width: 64px;
+    }
+
+    .controls select {
+      flex: 1;
+    }
+
+    .controls fieldset {
+      border: none;
+      padding: 0;
+      margin: 0 0 14px;
+    }
+
+    #closeToggle {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .note {
+      font-size: 11px;
+      color: #888;
+      line-height: 1.4;
+      margin-top: 10px;
+    }
+
+    /* ── The stage: plain position:relative box, sized by adding up the
+       same three numbers every layer below anchors off of. No grid, no
+       subgrid — every layer is just `left: calc(...)` / `width: var(...)`
+       computed from --board-w-0, --center-gap, --board-w-1. */
+    #cv-stage {
+      position: relative;
+      width: calc(var(--board-w-0) + var(--center-gap) + var(--board-w-1));
+      height: var(--board-h);
+      transition: width 0.3s ease;
+    }
+
+    /* Closed: both panels hinge at the same physical spine point, so both
+       get re-anchored to x:0 (see ".closed .back" below — front already
+       starts at 0). Stage width is whichever panel is wider: normally
+       that's front and back is fully hidden underneath it; if back is
+       wider, its excess naturally shows past front's edge since nothing
+       from front extends out that far to cover it. No JS branching needed
+       for this — `max()` and the shared x:0 anchor handle both cases the
+       same way. */
+    #cv-stage.closed {
+      width: max(var(--board-w-0), var(--board-w-1));
+      overflow: hidden;
+    }
+
+    /* The gap/spine only exist between two open panels — irrelevant once
+       closed, regardless of which panel is wider. */
+    #cv-stage.closed .gap,
+    #cv-stage.closed .spine {
+      display: none;
+    }
+
+    /* Re-anchor every back-panel layer to the same spine point front uses
+       (x:0) instead of its open-state position (past the gap). Whether
+       this ends up hidden entirely (front wider — see z-index below) or
+       partly exposed (back wider) falls out of the math, not a flag. */
+    #cv-stage.closed .back {
+      left: 0;
+    }
+
+    /* Open/flat: front's reveal sits at its own right edge (touching the
+       spine gap). Closed: you're looking at the front cover on its own,
+       spine-side-on-the-left convention, so it flips to the opposite edge
+       specifically in this state — no re-centering needed, just a
+       different `left`. */
+    #cv-stage.closed .wrap.front,
+    #cv-stage.closed .liner.front {
+      left: 0;
+    }
+
+    /* Closed: front's own interior board is sandwiched behind the closed
+       cover — it never shows, regardless of panel widths. */
+    #cv-stage.closed .interior.front {
+      display: none;
+    }
+
+    /* Front's whole stack must occlude back's whole stack wherever they
+       now overlap (0 to the narrower panel's width) — a HIGHER layer on
+       back (e.g. interior) must NOT outrank a LOWER layer on front (e.g.
+       board), so "front-ness" has to dominate over layer tier, not the
+       other way round. Since front/back never spatially overlap in the
+       open state, this has zero effect there — it only matters once
+       ".closed .back" repositions things to overlap. Two tiers: back/gap/
+       spine all sit low (1-5, in normal layer order among themselves),
+       every front layer sits above all of them (10-13, still in normal
+       layer order among themselves). */
+    .board.back { z-index: 1; }
+    .wrap.gap, .wrap.back { z-index: 2; }
+    .liner.gap, .liner.back { z-index: 3; }
+    .spine { z-index: 4; }
+    .interior.back { z-index: 5; }
+
+    .board.front { z-index: 10; }
+    .wrap.front { z-index: 11; }
+    .liner.front { z-index: 12; }
+    .interior.front { z-index: 13; }
+
+    /* Every layer piece is just an absolutely-positioned box; left/width
+       come from each specific rule below, not from this shared base. */
+    .cv-box {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* z0 — Board substrate */
+    .board {
+      background: #8fd3e8;
+      border-radius: 4px;
+    }
+
+    .board.front {
+      left: 0;
+      width: var(--board-w-0);
+    }
+
+    .board.back {
+      left: calc(var(--board-w-0) + var(--center-gap));
+      width: var(--board-w-1);
+    }
+
+    /* z1 — Cover Material / Sailcloth Reveal. Each side anchors directly to
+       whichever of its OWN edges touches the gap — front's left edge is
+       `board-w-0 - reveal-w-0` (so its right edge lands exactly on the
+       gap), back's left edge is `board-w-0 + center-gap` (so its left edge
+       starts exactly at the gap). Completely independent per side — no
+       shared center point to keep in sync. A "full wrap" panel (davey/
+       plastic) just gets --reveal-w-N set to that same panel's --board-w-N
+       by JS; this CSS doesn't need to know or care which case it's in. */
+    .wrap {
+      background: #e08585;
+    }
+
+    .wrap.front {
+      left: calc(var(--board-w-0) - var(--reveal-w-0));
+      width: var(--reveal-w-0);
+    }
+
+    .wrap.gap {
+      left: var(--board-w-0);
+      width: var(--center-gap);
+    }
+
+    .wrap.back {
+      left: calc(var(--board-w-0) + var(--center-gap));
+      width: var(--reveal-w-1);
+    }
+
+    /* z2 — Liner / Center. Mirrors the reveal layer's shape exactly (same
+       --reveal-w-N), same reasoning as the fix already shipped in the real
+       tool: a woodshop panel's liner only needs to back the sliver of cover
+       material that actually wraps onto it. */
+    .liner {
+      background: #f2e07a;
+    }
+
+    .liner.front {
+      left: calc(var(--board-w-0) - var(--reveal-w-0));
+      width: var(--reveal-w-0);
+    }
+
+    .liner.gap {
+      left: var(--board-w-0);
+      width: var(--center-gap);
+    }
+
+    .liner.back {
+      left: calc(var(--board-w-0) + var(--center-gap));
+      width: var(--reveal-w-1);
+    }
+
+    /* z3 — Spine groove — same position as .wrap.gap/.liner.gap, on top. */
+    .spine {
+      left: var(--board-w-0);
+      width: var(--center-gap);
+      box-shadow: 0 0 16px rgba(255, 255, 255, 0.2);
+      background: linear-gradient(to left, #00000030, #00000000 80%, #00000030);
+      filter: blur(2px);
+    }
+
+    /* z4-6 — Interior board placeholder (corner/tab detail ports over
+       later — this is just proving the stacking + per-panel toggle works). */
+    .interior {
+      background: #ffffff;
+      border: 2px solid #444;
+      border-radius: 2px;
+      display: none;
+    }
+
+    .interior.on {
+      display: block;
+    }
+
+    .interior.front {
+      left: 0;
+      width: var(--board-w-0);
+    }
+
+    .interior.back {
+      left: calc(var(--board-w-0) + var(--center-gap));
+      width: var(--board-w-1);
+    }
+
+    .col-label {
+      position: absolute;
+      bottom: 4px;
+      left: 4px;
+      font-size: 10px;
+      color: #0006;
+      pointer-events: none;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="controls">
+    <h3>Front Panel</h3>
+    <fieldset>
+      <label>Width (in) <input type="number" id="frontWidth" value="8.5" step="0.25" min="1"></label>
+      <label>Material
+        <select id="frontMaterial">
+          <option value="woodshop">Woodshop Component</option>
+          <option value="full">Davey / Plastic (full wrap)</option>
+        </select>
+      </label>
+      <label>Sailcloth Reveal (in) <input type="number" id="frontReveal" value="1" step="0.25" min="0"></label>
+      <label>Interior Board <input type="checkbox" id="frontInterior"></label>
+    </fieldset>
+
+    <h3>Back Panel</h3>
+    <fieldset>
+      <label>Width (in) <input type="number" id="backWidth" value="8.5" step="0.25" min="1"></label>
+      <label>Material
+        <select id="backMaterial">
+          <option value="woodshop">Woodshop Component</option>
+          <option value="full">Davey / Plastic (full wrap)</option>
+        </select>
+      </label>
+      <label>Sailcloth Reveal (in) <input type="number" id="backReveal" value="1.5" step="0.25" min="0"></label>
+      <label>Interior Board <input type="checkbox" id="backInterior"></label>
+    </fieldset>
+
+    <button type="button" id="closeToggle">Close</button>
+
+    <p class="note">
+      Front/back reveal default to different values (1in / 1.5in) on
+      purpose — each side is positioned independently off the board-width
+      variables, so mismatched reveals (or one panel set to "full wrap")
+      just work without any centering math. Try setting Front Width
+      narrower than Back Width (e.g. 6in / 8.5in), turn on Back's Interior
+      Board, then hit Close — the excess should peek out past the front
+      cover's edge instead of disappearing.
+    </p>
+  </div>
+
+  <div id="cv-stage">
+    <div class="cv-box board front"><span class="col-label">board / front</span></div>
+    <div class="cv-box board back"><span class="col-label">board / back</span></div>
+
+    <div class="cv-box wrap front"></div>
+    <div class="cv-box wrap gap"></div>
+    <div class="cv-box wrap back"></div>
+
+    <div class="cv-box liner front"></div>
+    <div class="cv-box liner gap"></div>
+    <div class="cv-box liner back"></div>
+
+    <div class="cv-box spine"></div>
+
+    <div class="cv-box interior front" id="frontInteriorFill"><span class="col-label">interior board</span></div>
+    <div class="cv-box interior back" id="backInteriorFill"><span class="col-label">interior board</span></div>
+  </div>
+
+  <script>
+    const DPI = 72;
+    const OFFSET_H_IN = 0.25;
+
+    const stage = document.getElementById('cv-stage');
+    const closeBtn = document.getElementById('closeToggle');
+
+    const ids = {
+      frontWidth: document.getElementById('frontWidth'),
+      frontMaterial: document.getElementById('frontMaterial'),
+      frontReveal: document.getElementById('frontReveal'),
+      frontInterior: document.getElementById('frontInterior'),
+      backWidth: document.getElementById('backWidth'),
+      backMaterial: document.getElementById('backMaterial'),
+      backReveal: document.getElementById('backReveal'),
+      backInterior: document.getElementById('backInterior'),
+    };
+
+    let closed = false;
+
+    function boardWidthPx(insertWIn) {
+      return (insertWIn + 2 * OFFSET_H_IN) * DPI;
+    }
+
+    function render() {
+      const frontBoardW = boardWidthPx(Number(ids.frontWidth.value) || 0);
+      const backBoardW = boardWidthPx(Number(ids.backWidth.value) || 0);
+
+      stage.style.setProperty('--board-w-0', frontBoardW + 'px');
+      stage.style.setProperty('--board-w-1', backBoardW + 'px');
+
+      // The whole point: CSS doesn't branch on material type at all. A
+      // "full wrap" panel's reveal-w is just aliased to that same panel's
+      // board-w — same variable, same layout code, no special case.
+      const frontRevealW = ids.frontMaterial.value === 'full'
+        ? frontBoardW
+        : Number(ids.frontReveal.value) * DPI;
+      const backRevealW = ids.backMaterial.value === 'full'
+        ? backBoardW
+        : Number(ids.backReveal.value) * DPI;
+
+      stage.style.setProperty('--reveal-w-0', frontRevealW + 'px');
+      stage.style.setProperty('--reveal-w-1', backRevealW + 'px');
+
+      document.getElementById('frontInteriorFill').classList.toggle('on', ids.frontInterior.checked);
+      document.getElementById('backInteriorFill').classList.toggle('on', ids.backInterior.checked);
+
+      stage.classList.toggle('closed', closed);
+      closeBtn.textContent = closed ? 'Open' : 'Close';
+    }
+
+    Object.values(ids).forEach((el) => el.addEventListener('input', render));
+    closeBtn.addEventListener('click', () => {
+      closed = !closed;
+      render();
+    });
+
+    render();
+  </script>
+
+</body>
+
+</html>
