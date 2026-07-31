@@ -30,13 +30,6 @@
   // full Liner sheet, but only Center Gap + 2in wide.
   const CENTER_EXTRA_IN = 2;
 
-  // How far each panel swings off the flat plane in the fold preview's
-  // "closed" state — see updateFoldView()/applyFoldAngle(). 90° would put
-  // each panel edge-on to the viewer; short of that reads better as a
-  // standing, half-open book/menu. First pass only wires this up for
-  // 2-panel jobs (one hinge, at the spine centerline).
-  const FOLD_MAX_DEG = 65;
-
   // Material swatch photos (materials-manifest.js) are shot to real-world
   // scale at 9in x 12in — same in2px conversion as everything else here, so
   // the repeating tile reads at true physical scale against the panels,
@@ -331,6 +324,17 @@
     return materialOptionsFor(key).find((m) => m.name.toLowerCase() === needle) || null;
   }
 
+  // CMRB boards get a bigger corner radius and a beveled light gray edge
+  // (see the Board Outline rendering in buildStage()) — a real, distinct
+  // look from the other woodshop components, per Healey. Keyed off the
+  // resolved swatch path (images/woodshop components/CMRB/…) rather than
+  // the typed text, same as everywhere else a material's image drives
+  // behavior.
+  function boardIsCmrb() {
+    const m = state.materials.board;
+    return !!(m.path && /\/CMRB\//i.test(m.path));
+  }
+
   // Style object for whichever div(s) render a given material field —
   // fallback background-color underneath (shown before anything's typed, and
   // through any transparency in the swatch photo), stretched to cover once a
@@ -339,20 +343,25 @@
   // MATERIAL_SWATCH_WIN/HIN above.
   const MATERIAL_TILE_SIZE = px(in2px(MATERIAL_SWATCH_WIN)) + ' ' + px(in2px(MATERIAL_SWATCH_HIN));
 
-  function materialStyle(key) {
+  function materialStyle(key, xOffsetPx) {
     const m = state.materials[key];
     const style = { backgroundColor: MATERIAL_FALLBACK_COLORS[key] };
     if (m.path) {
       style.backgroundImage = 'url("' + m.path + '")';
       style.backgroundSize = MATERIAL_TILE_SIZE;
       style.backgroundRepeat = 'repeat';
-      style.backgroundPosition = 'top left';
+      // Splitting a layer into front/gap/back pieces (2-panel jobs — see
+      // the singleGap branches in buildStage()) still needs the repeating
+      // swatch to read as one continuous piece when open — offset each
+      // split piece's tile phase by its own distance from the ORIGINAL
+      // (unsplit) piece's left edge.
+      style.backgroundPosition = (xOffsetPx ? px(-xOffsetPx) : '0') + ' top';
     }
     return style;
   }
 
   // Four corner-miter triangles inside a box of size (w, h) at (x, y).
-  function addCorners(container, x, y, w, h, size, fillStyle) {
+  function addCorners(container, x, y, w, h, size, fillStyle, side) {
     const specs = [
       { left: x, top: y, clip: 'polygon(0 0, 100% 0, 0 100%)', position: 'top-left' },
       { left: x + w - size, top: y, clip: 'polygon(100% 0, 100% 100%, 0 0)', position: 'top-right' },
@@ -371,17 +380,22 @@
       }, fillStyle));
       c.dataset.layer = 'corner';
       c.dataset.corner = spec.position;
+      // side is only passed for 2-panel jobs (see buildStage()'s slots) —
+      // tags these the same as the Interior Board they belong to, so they
+      // hide/z-index together with it when the cover's closed.
+      if (side) c.dataset.side = side;
       container.appendChild(c);
     });
   }
 
   // Top + bottom tab strips inside a box of size (w, h) at (x, y).
-  function addTabs(container, x, y, w, h, tabHeight, fillStyle) {
+  function addTabs(container, x, y, w, h, tabHeight, fillStyle, side) {
     [y, y + h - tabHeight].forEach((tabY) => {
       const t = el('div', 'cv-layer cv-shape-tab', Object.assign({
         left: px(x), top: px(tabY), width: px(w), height: px(tabHeight),
       }, fillStyle));
       t.dataset.layer = 'tab';
+      if (side) t.dataset.side = side;
       container.appendChild(t);
     });
   }
@@ -411,12 +425,18 @@
     const centerGap = in2px(v.centerGapIn);
     const cornerSize = in2px(CORNER_SIZE_IN);
     const tabHeight = in2px(TAB_HEIGHT_IN);
+    // 2-panel jobs (exactly one gap) split every gap-spanning layer below
+    // into front/gap/back pieces instead of one continuous piece, tagged
+    // for the close/open toggle — see applyClosedState(). Other panel
+    // counts render exactly as before.
+    const singleGap = g.gapsCount === 1;
 
     stage.style.width = px(outerW);
     stage.style.height = px(outerH);
     // Sized explicitly (not just left to shrink-wrap #cv-stage) so the
-    // layout doesn't collapse when the fold preview hides #cv-stage and
-    // shows the two absolutely-positioned .cv-fold-group panels instead.
+    // stage stays visually centered in the viewport even once closed —
+    // applyClosedState() below narrows this again to match #cv-stage's
+    // closed width.
     const stageScale = document.getElementById('cv-stage-scale');
     stageScale.style.width = px(outerW);
     stageScale.style.height = px(outerH);
@@ -428,12 +448,54 @@
     // actual board substrate — only visible where nothing above it covers
     // the panel (i.e. matters for Woodshop Component panels; Davey/Plastic
     // are fully wrapped by Cover Material so this rarely peeks through).
-    const boardOutline = el('div', 'cv-layer cv-shape-board', Object.assign({
-      left: px(stageX), top: px(stageY), width: px(flatW), height: px(flatH), overflow: 'hidden',
-      display: state.visible.board ? '' : 'none',
-    }, materialStyle('board')));
-    boardOutline.dataset.layer = 'board';
-    stage.appendChild(boardOutline);
+    // 2-panel jobs split this into front/gap/back pieces (rounded only on
+    // their own outer edge) so the close/open toggle can re-anchor and hide
+    // them independently — backgrounds are offset-corrected so the
+    // repeating swatch still lines up as one continuous piece when open.
+    // CMRB gets a bigger corner radius (13.5px vs the usual 4px) and its
+    // own beveled light gray edge treatment — see
+    // .cv-shape-board.cv-board-cmrb.
+    const cmrb = boardIsCmrb();
+    const boardRadiusPx = cmrb ? 13.5 : 4;
+    const boardClass = 'cv-layer cv-shape-board' + (cmrb ? ' cv-board-cmrb' : '');
+    // CMRB's light gray edge is a real border, not just a shadow — but a
+    // split piece's own seam-facing side (front's right, back's left) isn't
+    // a true outer edge, so it skips the border there, same reasoning as
+    // the asymmetric border-radius above.
+    const cmrbEdge = '3px solid var(--color-carbon-700)';
+    function cmrbBorderStyle(side) {
+      if (!cmrb) return {};
+      if (side === 'front') return { borderTop: cmrbEdge, borderBottom: cmrbEdge, borderLeft: cmrbEdge, borderRight: 'none' };
+      if (side === 'back') return { borderTop: cmrbEdge, borderBottom: cmrbEdge, borderLeft: 'none', borderRight: cmrbEdge };
+      if (side === 'gap') return {};
+      return { border: cmrbEdge };
+    }
+    if (singleGap) {
+      const frontW = in2px(g.boardWIn[0]);
+      const backW = in2px(g.boardWIn[1]);
+      const gapLeftEdge = stageX + frontW;
+      const pieces = [
+        { side: 'front', x: stageX, w: frontW, radius: boardRadiusPx + 'px 0 0 ' + boardRadiusPx + 'px' },
+        { side: 'gap', x: gapLeftEdge, w: centerGap, radius: '0' },
+        { side: 'back', x: gapLeftEdge + centerGap, w: backW, radius: '0 ' + boardRadiusPx + 'px ' + boardRadiusPx + 'px 0' },
+      ];
+      pieces.forEach((piece) => {
+        const boardPiece = el('div', boardClass, Object.assign({
+          left: px(piece.x), top: px(stageY), width: px(piece.w), height: px(flatH), overflow: 'hidden',
+          display: state.visible.board ? '' : 'none', borderRadius: piece.radius,
+        }, materialStyle('board', piece.x - stageX), cmrbBorderStyle(piece.side)));
+        boardPiece.dataset.layer = 'board';
+        boardPiece.dataset.side = piece.side;
+        stage.appendChild(boardPiece);
+      });
+    } else {
+      const boardOutline = el('div', boardClass, Object.assign({
+        left: px(stageX), top: px(stageY), width: px(flatW), height: px(flatH), overflow: 'hidden',
+        display: state.visible.board ? '' : 'none', borderRadius: px(boardRadiusPx),
+      }, materialStyle('board'), cmrbBorderStyle()));
+      boardOutline.dataset.layer = 'board';
+      stage.appendChild(boardOutline);
+    }
 
     // Per-panel slot geometry, reused by interior boards, wrapped panels,
     // and lexide panels below. Order (front-to-back): Interior Boards,
@@ -447,6 +509,8 @@
         && i < state.interiorBoardCount + state.wrappedCount,
       isLexide: i >= state.interiorBoardCount + state.wrappedCount
         && i < state.interiorBoardCount + state.wrappedCount + state.lexideCount,
+      // Only 2-panel jobs tag a side — see the singleGap comment above.
+      side: singleGap ? (i === 0 ? 'front' : 'back') : undefined,
     }));
 
     // z1 — Cover Material Reveal: one continuous piece of wrap material per
@@ -460,31 +524,84 @@
       const leftReveal = in2px(g.revealInFor(gapIdx));
       const rightReveal = in2px(g.revealInFor(gapIdx + 1));
       const gapLeftEdge = stageX + in2px(g.boardXIn[gapIdx] + g.boardWIn[gapIdx]);
-      const revealEl = el('div', 'cv-layer cv-shape-reveal', Object.assign({
-        left: px(gapLeftEdge - leftReveal), top: px(stageY),
-        width: px(leftReveal + centerGap + rightReveal), height: px(flatH),
-        display: state.visible.reveal ? '' : 'none',
-      }, materialStyle('cover')));
-      revealEl.dataset.layer = 'reveal';
-      stage.appendChild(revealEl);
+      if (singleGap) {
+        // 2-panel job: split into front/gap/back pieces instead of one
+        // continuous div, tagged for the close/open toggle. The offset
+        // correction anchors every piece's swatch tile to the ORIGINAL
+        // single piece's own left edge, so it still looks continuous open.
+        const anchor = gapLeftEdge - leftReveal;
+        // Closing the cover isn't a slide, it's a flip — front's own
+        // content rotates 180° around the spine hinge to face outward
+        // instead of into the gap, same as physically turning a board
+        // over. A CSS scaleX(-1) does that (see the ".closed" rule in
+        // cover-visualizer.css), but needs an origin at the FRONT PANEL's
+        // own center, not this piece's — expressed here relative to this
+        // piece's own left edge, so it flips in place around that shared
+        // point rather than around its own (usually off-center) middle.
+        const frontFlipOriginX = stageX + in2px(g.boardWIn[0]) / 2 - anchor;
+        const pieces = [
+          { side: 'front', x: anchor, w: leftReveal, radius: '4px 0 0 4px', flipOriginX: frontFlipOriginX },
+          { side: 'gap', x: gapLeftEdge, w: centerGap, radius: '0' },
+          { side: 'back', x: gapLeftEdge + centerGap, w: rightReveal, radius: '0 4px 4px 0' },
+        ];
+        pieces.forEach((piece) => {
+          const revealPiece = el('div', 'cv-layer cv-shape-reveal', Object.assign({
+            left: px(piece.x), top: px(stageY), width: px(piece.w), height: px(flatH),
+            display: state.visible.reveal ? '' : 'none', borderRadius: piece.radius,
+          }, materialStyle('cover', piece.x - anchor)));
+          revealPiece.dataset.layer = 'reveal';
+          revealPiece.dataset.side = piece.side;
+          if (piece.flipOriginX !== undefined) revealPiece.style.transformOrigin = px(piece.flipOriginX) + ' center';
+          stage.appendChild(revealPiece);
+        });
+      } else {
+        const revealEl = el('div', 'cv-layer cv-shape-reveal', Object.assign({
+          left: px(gapLeftEdge - leftReveal), top: px(stageY),
+          width: px(leftReveal + centerGap + rightReveal), height: px(flatH),
+          display: state.visible.reveal ? '' : 'none',
+        }, materialStyle('cover')));
+        revealEl.dataset.layer = 'reveal';
+        stage.appendChild(revealEl);
+      }
     }
 
     // z2 — Liner / Center (read-only — see linerCenterMode()). If any panel
     // isn't covered by an Interior Board or Wrapped Panel, the whole
     // interior is one continuous Liner sheet (whatever's covering the other
     // panels renders on top of it). Once every panel IS covered, only a
-    // narrow "Center" strip shows at each gap.
+    // narrow "Center" strip shows at each gap. Same height as the Interior
+    // Board/Wrapped/Lexide panels themselves (insertH, inset by offV) —
+    // Liner is what backs those panels, so it matches their footprint
+    // rather than the taller Board/Reveal/Spine.
     const linerHeight = flatH - 2 * offV;
     const linerTop = stageY + offV;
     const mode = linerCenterMode();
     if (mode === 'Liner') {
       const anyWoodshop = state.panels.some((p) => p.material === 'woodshop');
       if (!anyWoodshop) {
-        const liner = el('div', 'cv-layer cv-shape-liner', Object.assign({
-          left: px(stageX + offH), top: px(linerTop), width: px(flatW - 2 * offH), height: px(linerHeight),
-        }, materialStyle('liner')));
-        liner.dataset.layer = 'liner';
-        stage.appendChild(liner);
+        if (singleGap) {
+          const anchor = stageX + offH;
+          const gapLeftEdge = stageX + in2px(g.boardWIn[0]);
+          const pieces = [
+            { side: 'front', x: anchor, w: gapLeftEdge - anchor },
+            { side: 'gap', x: gapLeftEdge, w: centerGap },
+            { side: 'back', x: gapLeftEdge + centerGap, w: (stageX + flatW - offH) - (gapLeftEdge + centerGap) },
+          ];
+          pieces.forEach((piece) => {
+            const liner = el('div', 'cv-layer cv-shape-liner', Object.assign({
+              left: px(piece.x), top: px(linerTop), width: px(piece.w), height: px(linerHeight),
+            }, materialStyle('liner', piece.x - anchor)));
+            liner.dataset.layer = 'liner';
+            liner.dataset.side = piece.side;
+            stage.appendChild(liner);
+          });
+        } else {
+          const liner = el('div', 'cv-layer cv-shape-liner', Object.assign({
+            left: px(stageX + offH), top: px(linerTop), width: px(flatW - 2 * offH), height: px(linerHeight),
+          }, materialStyle('liner')));
+          liner.dataset.layer = 'liner';
+          stage.appendChild(liner);
+        }
       } else {
         // At least one panel is a Woodshop Component: its board is bare
         // except for the thin cover-material Sailcloth Reveal strip at each
@@ -499,12 +616,39 @@
           const leftReveal = in2px(g.revealInFor(gapIdx));
           const rightReveal = in2px(g.revealInFor(gapIdx + 1));
           const gapLeftEdge = stageX + in2px(g.boardXIn[gapIdx] + g.boardWIn[gapIdx]);
-          const liner = el('div', 'cv-layer cv-shape-liner', Object.assign({
-            left: px(gapLeftEdge - leftReveal), top: px(linerTop),
-            width: px(leftReveal + centerGap + rightReveal), height: px(linerHeight),
-          }, materialStyle('liner')));
-          liner.dataset.layer = 'liner';
-          stage.appendChild(liner);
+          // A fully-wrapped (non-woodshop) OUTER panel's revealInFor() spans
+          // its whole board — correct for Reveal (the cover material really
+          // does wrap edge-to-edge there), but Liner should stop at the same
+          // offH inset every other outer liner edge uses, not run all the
+          // way out to the board's literal edge.
+          let leftBound = gapLeftEdge - leftReveal;
+          if (gapIdx === 0) leftBound = Math.max(leftBound, stageX + offH);
+          let rightBound = gapLeftEdge + centerGap + rightReveal;
+          if (gapIdx === g.gapsCount - 1) rightBound = Math.min(rightBound, stageX + flatW - offH);
+
+          if (singleGap) {
+            const anchor = gapLeftEdge - leftReveal;
+            const pieces = [
+              { side: 'front', x: leftBound, w: gapLeftEdge - leftBound },
+              { side: 'gap', x: gapLeftEdge, w: centerGap },
+              { side: 'back', x: gapLeftEdge + centerGap, w: rightBound - (gapLeftEdge + centerGap) },
+            ];
+            pieces.forEach((piece) => {
+              const liner = el('div', 'cv-layer cv-shape-liner', Object.assign({
+                left: px(piece.x), top: px(linerTop), width: px(piece.w), height: px(linerHeight),
+              }, materialStyle('liner', piece.x - anchor)));
+              liner.dataset.layer = 'liner';
+              liner.dataset.side = piece.side;
+              stage.appendChild(liner);
+            });
+          } else {
+            const liner = el('div', 'cv-layer cv-shape-liner', Object.assign({
+              left: px(leftBound), top: px(linerTop),
+              width: px(rightBound - leftBound), height: px(linerHeight),
+            }, materialStyle('liner')));
+            liner.dataset.layer = 'liner';
+            stage.appendChild(liner);
+          }
         }
 
         // The two outer faces (first panel's left edge, last panel's right
@@ -524,6 +668,7 @@
               left: px(left), top: px(linerTop), width: px(width), height: px(linerHeight),
             }, materialStyle('liner')));
             outer.dataset.layer = 'liner';
+            if (singleGap) outer.dataset.side = 'front';
             stage.appendChild(outer);
           }
         }
@@ -538,6 +683,7 @@
               left: px(left), top: px(linerTop), width: px(width), height: px(linerHeight),
             }, materialStyle('liner')));
             outer.dataset.layer = 'liner';
+            if (singleGap) outer.dataset.side = 'back';
             stage.appendChild(outer);
           }
         }
@@ -550,6 +696,7 @@
           left: px(gapCenter - centerWidth / 2), top: px(linerTop), width: px(centerWidth), height: px(linerHeight),
         }, materialStyle('liner')));
         center.dataset.layer = 'liner';
+        if (singleGap) center.dataset.side = 'gap';
         stage.appendChild(center);
       }
     }
@@ -576,131 +723,98 @@
           left: px(slot.x), top: px(slot.y), width: px(slot.w), height: px(insertH),
         }, materialStyle('interiorBoard')));
         board.dataset.layer = 'interior-board';
+        if (slot.side) board.dataset.side = slot.side;
         stage.appendChild(board);
 
         if (state.visible.treatment && state.heldBy === 'corners') {
-          addCorners(stage, slot.x, slot.y, slot.w, insertH, cornerSize, materialStyle('treatment'));
+          addCorners(stage, slot.x, slot.y, slot.w, insertH, cornerSize, materialStyle('treatment'), slot.side);
         }
         if (state.visible.treatment && state.heldBy === 'tabs') {
-          addTabs(stage, slot.x, slot.y, slot.w, insertH, tabHeight, materialStyle('treatment'));
+          addTabs(stage, slot.x, slot.y, slot.w, insertH, tabHeight, materialStyle('treatment'), slot.side);
         }
       } else if (slot.isWrapped) {
         const panel = el('div', 'cv-layer cv-shape-panel', Object.assign({
           left: px(slot.x), top: px(slot.y), width: px(slot.w), height: px(insertH),
         }, materialStyle('panel')));
         panel.dataset.layer = 'panel';
+        if (slot.side) panel.dataset.side = slot.side;
         stage.appendChild(panel);
       } else if (slot.isLexide) {
         const panel = el('div', 'cv-layer cv-shape-panel', Object.assign({
           left: px(slot.x), top: px(slot.y), width: px(slot.w), height: px(insertH),
         }, materialStyle('lexidePanel')));
         panel.dataset.layer = 'lexide-panel';
+        if (slot.side) panel.dataset.side = slot.side;
         stage.appendChild(panel);
       }
     });
 
-    updateFoldView();
+    applyClosedState();
   }
 
-  // ── Fold preview (open/close) ──
-  // First pass: 2-panel jobs only (a single hinge, at the spine centerline).
-  // Rather than reworking every layer above to render into per-panel
-  // coordinate spaces, this clips two copies of the already-built flat
-  // #cv-stage into left/right "windows" (one per panel, split exactly at
-  // the spine) and rotates each window in 3D around its hinge edge — so it
-  // stays pixel-identical to the flat view at foldOpen and never drifts
-  // from whatever buildStage() just drew.
-  let foldOpen = true; // true = flat/open, false = standing/closed
+  // ── Close / Open ──
+  // First pass: 2-panel jobs only (a single spine/hinge). Closing a cover
+  // means: hide the spine + gap pieces, re-anchor every "back"-tagged layer
+  // to the same physical spine point "front" already uses via a single
+  // translateX shift (--cv-close-shift, computed below), and flip front's
+  // own visible layers (Board, Reveal) 180° in place with a CSS scaleX(-1)
+  // — the same way physically turning a board over would — rather than a
+  // 3D fold or a cloned copy of the stage (see the front flipOriginX
+  // set on the Reveal piece, and .cv-shape-board's default center origin,
+  // in buildStage()). Front's whole stack always outranks back's whole
+  // stack in the overlap region (the z-index tiers in cover-visualizer.css),
+  // and back's own excess naturally peeks out past front's edge when it's
+  // the wider panel, purely as a side effect of the shared anchor — no
+  // separate code path for that case. See the singleGap branches in
+  // buildStage() for how each layer gets tagged data-side="front"/"gap"/"back".
+  let closed = false;
 
-  function applyFoldAngle() {
-    if (state.panelCount !== 2) return;
-    const angle = foldOpen ? 0 : FOLD_MAX_DEG;
-    document.getElementById('cv-fold-left').style.transform = 'rotateY(' + (-angle) + 'deg)';
-    document.getElementById('cv-fold-right').style.transform = 'rotateY(' + angle + 'deg)';
-  }
-
-  function updateFoldView() {
+  function applyClosedState() {
     const stage = document.getElementById('cv-stage');
-    const leftGroup = document.getElementById('cv-fold-left');
-    const rightGroup = document.getElementById('cv-fold-right');
-    const toggleBtn = document.getElementById('cv-fold-toggle');
-
-    // Only wired up for 2-panel jobs so far — everything else just shows
-    // the normal flat stage, fold button disabled.
+    const stageScale = document.getElementById('cv-stage-scale');
+    const toggleBtn = document.getElementById('cv-close-toggle');
     const g = geometry();
-    if (state.panelCount !== 2 || g.gapsCount !== 1) {
-      stage.style.display = '';
-      leftGroup.style.display = 'none';
-      rightGroup.style.display = 'none';
+    const eligible = state.panelCount === 2 && g.gapsCount === 1;
+
+    if (!eligible) {
+      closed = false;
+      stage.classList.remove('closed');
       if (toggleBtn) {
         toggleBtn.disabled = true;
-        toggleBtn.title = 'Open/close preview is only available for 2-panel jobs (for now)';
+        toggleBtn.textContent = 'Close';
+        toggleBtn.title = 'Close preview is only available for 2-panel jobs (for now)';
       }
       return;
     }
+
     if (toggleBtn) {
       toggleBtn.disabled = false;
       toggleBtn.title = '';
-      toggleBtn.textContent = foldOpen ? 'Close' : 'Open';
+      toggleBtn.textContent = closed ? 'Open' : 'Close';
     }
 
-    const v = state.vars;
-    const outerW = in2px(g.outerWIn), outerH = in2px(g.outerHIn);
-    const stageX = in2px(v.materialWrapIn);
-    // The spine's centerline — same hinge a real 2-panel cover creases at.
-    const hingeX = stageX + in2px(g.boardXIn[0] + g.boardWIn[0] + v.centerGapIn / 2);
+    const wrap = in2px(state.vars.materialWrapIn);
+    const closeShiftPx = in2px(g.boardXIn[1]);
+    const closedWidthPx = 2 * wrap + Math.max(in2px(g.boardWIn[0]), in2px(g.boardWIn[1]));
 
-    stage.style.display = 'none';
-    // Explicit 'block' (not '') — the stylesheet's .cv-fold-group rule
-    // defaults to display:none, and clearing an inline style just falls
-    // back to that class rule rather than showing the element.
-    leftGroup.style.display = 'block';
-    rightGroup.style.display = 'block';
-
-    leftGroup.style.left = px(0);
-    leftGroup.style.width = px(hingeX);
-    leftGroup.style.height = px(outerH);
-
-    rightGroup.style.left = px(hingeX);
-    rightGroup.style.width = px(outerW - hingeX);
-    rightGroup.style.height = px(outerH);
-
-    const leftInner = leftGroup.querySelector('.cv-fold-inner');
-    const rightInner = rightGroup.querySelector('.cv-fold-inner');
-    leftInner.style.width = px(outerW);
-    leftInner.style.height = px(outerH);
-    leftInner.style.left = px(0);
-    rightInner.style.width = px(outerW);
-    rightInner.style.height = px(outerH);
-    rightInner.style.left = px(-hingeX);
-
-    // Fresh clones every rebuild, rather than trying to keep two live
-    // copies in sync with #cv-stage's contents.
-    // cloneNode(true) copies inline styles too — #cv-stage itself was just
-    // set to display:none above (or already was, from a previous call), so
-    // each clone needs that display reset explicitly or it renders
-    // invisible inside its (visible) fold window.
-    const cloneForLeft = stage.cloneNode(true);
-    cloneForLeft.removeAttribute('id');
-    cloneForLeft.style.display = '';
-    leftInner.innerHTML = '';
-    leftInner.appendChild(cloneForLeft);
-
-    const cloneForRight = stage.cloneNode(true);
-    cloneForRight.removeAttribute('id');
-    cloneForRight.style.display = '';
-    rightInner.innerHTML = '';
-    rightInner.appendChild(cloneForRight);
-
-    applyFoldAngle();
+    stage.style.setProperty('--cv-close-shift', px(closeShiftPx));
+    stage.style.setProperty('--cv-closed-width', px(closedWidthPx));
+    stage.classList.toggle('closed', closed);
+    stageScale.style.width = px(closed ? closedWidthPx : in2px(g.outerWIn));
   }
 
-  function initFold() {
-    const toggleBtn = document.getElementById('cv-fold-toggle');
+  // Animating this flip (scaleX + a bit of skew, mid-transition state swap
+  // timed to the flip's edge-on midpoint) is shelved for now — the board
+  // still visibly detached from the cover and flipped in open space before
+  // reattaching, which read as more broken than the instant snap it was
+  // replacing. Revisit with fresh eyes later; for now ".closed" (see
+  // cover-visualizer.css) just snaps straight to its resting state, same
+  // as every other closed/open change.
+  function initCloseToggle() {
+    const toggleBtn = document.getElementById('cv-close-toggle');
     toggleBtn.addEventListener('click', () => {
-      foldOpen = !foldOpen;
-      toggleBtn.textContent = foldOpen ? 'Close' : 'Open';
-      applyFoldAngle();
+      closed = !closed;
+      applyClosedState();
     });
   }
 
@@ -1188,7 +1302,7 @@
     rebuildAll();
     initZoom();
     applyZoom();
-    initFold();
+    initCloseToggle();
   }
 
   init();

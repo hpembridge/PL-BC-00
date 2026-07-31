@@ -52,21 +52,11 @@
           <span id="cv-zoom-label" class="cv-zoom-label">100%</span>
           <button type="button" class="cv-zoom-btn" id="cv-zoom-in" aria-label="Zoom in">+</button>
           <button type="button" class="cv-zoom-btn cv-zoom-reset" id="cv-zoom-reset">Reset</button>
-          <button type="button" class="cv-zoom-btn cv-zoom-reset" id="cv-fold-toggle">Close</button>
+          <button type="button" class="cv-zoom-btn cv-zoom-reset" id="cv-close-toggle">Close</button>
         </div>
         <div class="cv-stage-scroll">
           <div id="cv-stage-scale">
             <div id="cv-stage"><!-- populated by JS --></div>
-            <!-- Fold preview (2-panel jobs only, for now): two clipped
-                 windows, each showing a live clone of #cv-stage, hinged and
-                 rotated in 3D at the spine centerline. See updateFoldView()
-                 in cover-visualizer.js. Hidden/unused otherwise. -->
-            <div id="cv-fold-left" class="cv-fold-group cv-fold-left">
-              <div class="cv-fold-inner"></div>
-            </div>
-            <div id="cv-fold-right" class="cv-fold-group cv-fold-right">
-              <div class="cv-fold-inner"></div>
-            </div>
           </div>
         </div>
       </main>

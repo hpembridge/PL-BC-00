@@ -486,43 +486,101 @@ body {
   transform-origin: top center;
   flex-shrink: 0;
   position: relative;
-  /* 3D space for the fold-preview groups below — a fixed distance is good
-     enough across the job sizes this tool deals with; revisit if very large
-     covers end up looking too flat/too extreme. */
-  perspective: 2200px;
 }
 
 #cv-stage {
   position: relative;
-
 }
 
-/* ── Fold preview (2-panel jobs only, for now) ──
-   Each group is a clipped "window" the width of one panel (from the outer
-   edge to the spine centerline); its .cv-fold-inner holds a full-size clone
-   of #cv-stage shifted so the correct half shows through the window. See
-   updateFoldView()/applyFoldAngle() in cover-visualizer.js. */
-.cv-fold-group {
-  position: absolute;
-  top: 0;
+/* ── Close / Open (2-panel jobs only, for now) ──
+   Closing hides the spine + gap pieces and re-anchors every "back"-tagged
+   layer to the same physical spine point "front" uses via a single
+   translateX shift (--cv-close-shift, computed in applyClosedState() in
+   cover-visualizer.js) — no 3D transforms, no cloned stage. Front's whole
+   stack always outranks back's whole stack in the overlap region (the
+   z-index tiers below), and back's own excess naturally peeks out past
+   front's edge when it's the wider panel, purely as a side effect of the
+   shared anchor. See the singleGap branches in buildStage() for how each
+   layer gets tagged data-side="front"/"gap"/"back". */
+
+#cv-stage.closed {
+  width: var(--cv-closed-width);
   overflow: hidden;
+}
+
+#cv-stage.closed .cv-shape-spine,
+#cv-stage.closed [data-side="gap"] {
   display: none;
-  transition: transform 0.6s ease;
-  backface-visibility: hidden;
 }
 
-.cv-fold-group.cv-fold-left {
-  transform-origin: 100% 50%;
+#cv-stage.closed [data-side="back"] {
+  transform: translateX(calc(-1 * var(--cv-close-shift)));
 }
 
-.cv-fold-group.cv-fold-right {
-  transform-origin: 0% 50%;
+/* Closing isn't a slide for front, it's a flip — front's own Board and
+   Reveal turn 180° in place around the front panel's own center, the same
+   way physically turning the board over would (which also correctly
+   mirrors the Sailcloth Reveal from its own edge — the side that bordered
+   the gap while open — over to the opposite edge, since spine-side reads
+   as "left" once you're looking at a closed cover on its own). Board's own
+   box already spans the whole front panel, so its default center origin
+   is exactly right; Reveal's box is usually much narrower (just the
+   sliver near the gap), so it needs an explicit off-center
+   transform-origin — set per-piece as flipOriginX in buildStage(), since
+   it depends on that piece's own width and position. */
+#cv-stage.closed [data-side="front"].cv-shape-board,
+#cv-stage.closed [data-side="front"].cv-shape-reveal {
+  transform: scaleX(-1);
 }
 
-.cv-fold-inner {
-  position: absolute;
-  top: 0;
+/* Front's own Liner (interior-facing, behind whatever covers it) and its
+   Interior Board / Wrapped Panel / Lexide Panel (+ corners/tabs) are all
+   sandwiched behind the closed cover — none of them show, regardless of
+   panel widths. Only Board + Reveal (the cover's exterior-facing layers)
+   remain visible once closed. */
+#cv-stage.closed [data-side="front"].cv-shape-liner,
+#cv-stage.closed [data-side="front"].cv-shape-panel,
+#cv-stage.closed [data-side="front"].cv-shape-corner,
+#cv-stage.closed [data-side="front"].cv-shape-tab {
+  display: none;
 }
+
+/* Base layer order — board < reveal < liner < spine < panel/corner/tab —
+   made explicit (rather than left to rely on DOM append order) so it holds
+   the same for every panel count, and for every side ("front"/"back"/"gap"
+   alike): a "gap"-tagged piece like the Center strip is deliberately wider
+   than the pure gap (see CENTER_EXTRA_IN in buildStage()) and overlaps into
+   the neighboring panel's own territory ON PURPOSE, so it needs this same
+   ordering relative to "front"/"back" pieces too, not just within its own
+   side. */
+.cv-shape-board { z-index: 1; }
+.cv-shape-reveal { z-index: 2; }
+.cv-shape-liner { z-index: 3; }
+.cv-shape-spine { z-index: 4; }
+.cv-shape-panel, .cv-shape-corner, .cv-shape-tab { z-index: 5; }
+
+/* Once closed, front's whole stack needs to outrank back's whole stack
+   wherever the translateX shift makes them overlap — including outranking
+   back's Interior/Wrapped/Lexide Panel with front's own bare Board. That's
+   a bigger jump than the base order above allows, so it's scoped to
+   ".closed" specifically: while open, front and back never spatially
+   overlap each other (only "gap"-tagged pieces intentionally overlap into
+   their territory, which the base order above already handles correctly),
+   and gap pieces are hidden entirely once closed — so there's no case
+   where this needs to apply outside ".closed". */
+#cv-stage.closed [data-side="back"].cv-shape-board { z-index: 1; }
+#cv-stage.closed [data-side="back"].cv-shape-reveal { z-index: 2; }
+#cv-stage.closed [data-side="back"].cv-shape-liner { z-index: 3; }
+#cv-stage.closed [data-side="back"].cv-shape-panel,
+#cv-stage.closed [data-side="back"].cv-shape-corner,
+#cv-stage.closed [data-side="back"].cv-shape-tab { z-index: 5; }
+
+#cv-stage.closed [data-side="front"].cv-shape-board { z-index: 11; }
+#cv-stage.closed [data-side="front"].cv-shape-reveal { z-index: 12; }
+#cv-stage.closed [data-side="front"].cv-shape-liner { z-index: 13; }
+#cv-stage.closed [data-side="front"].cv-shape-panel,
+#cv-stage.closed [data-side="front"].cv-shape-corner,
+#cv-stage.closed [data-side="front"].cv-shape-tab { z-index: 15; }
 
 /* ── Layer shape primitives (sized/positioned inline via JS) ── */
 
@@ -544,16 +602,37 @@ body {
   background: var(--color-gold-200);
   border-radius: 4px;
 }
+/* Purely vertical (no horizontal offset): a light band along the top edge,
+   a dark band along the bottom edge. 2-panel jobs split Board/Reveal/Liner
+   into front/gap/back pieces (see buildStage()) so the close/open toggle
+   can move/hide them independently — a bevel with any horizontal offset
+   put a highlight/shadow right at the new internal seams (reading as a
+   ridge instead of one flat continuous surface). Because this bevel never
+   shifts left/right, every split piece's top band lines up with its
+   neighbors' into one continuous light band across the top (and likewise
+   dark along the bottom), regardless of how many pieces the layer above
+   split into. */
 .cv-shape-board, .cv-shape-reveal{
-  box-shadow: 
-    inset 4px 4px 5px rgba(255, 255, 255, 0.25),
-    inset -4px -4px 5px rgba(0, 0, 0, 0.25);
+  box-shadow:
+    inset 0 4px 5px rgba(255, 255, 255, 0.25),
+    inset 0 -4px 5px rgba(0, 0, 0, 0.25);
+}
+
+/* CMRB boards have a real routed light gray edge, not just the usual soft
+   bevel — a solid border (set per-piece in buildStage(), skipping the
+   seam-facing side on a split piece) plus a darker inset ring just inside
+   it to read as beveled/chamfered rather than a flat gray line. */
+.cv-shape-board.cv-board-cmrb {
+  box-shadow:
+    inset 0 4px 5px rgba(255, 255, 255, 0.25),
+    inset 0 -4px 5px rgba(0, 0, 0, 0.25),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.15);
 }
 
 .cv-shape-liner, .cv-shape-panel, .cv-shape-tab{
-  box-shadow: 
-    inset 2px 2px 2px rgba(255, 255, 255, 0.25),
-    inset -2px -2px 2px rgba(0, 0, 0, 0.25);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.25),
+    inset 0 -2px 2px rgba(0, 0, 0, 0.25);
 }
 
 .cv-shape-corner:after {
