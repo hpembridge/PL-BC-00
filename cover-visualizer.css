@@ -152,28 +152,6 @@ body {
   flex-shrink: 0;
 }
 
-.cv-layer-color-input {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--border-default);
-  border-radius: 5px;
-  padding: 0;
-  background: none;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.cv-layer-color-input::-webkit-color-swatch-wrapper {
-  padding: 2px;
-}
-
-.cv-layer-color-input::-webkit-color-swatch {
-  border: none;
-  border-radius: 3px;
-}
-
 .cv-layer-name {
   flex: 1;
 }
@@ -181,6 +159,50 @@ body {
 .cv-layer-note {
   font-size: 10px;
   color: var(--text-tertiary);
+}
+
+/* ── Material inputs (Board / Cover Material / Corners-Tabs / Wrapped
+   Panels / Liner-Center) — swatch preview + free-text input with datalist
+   autocomplete, in place of the flat color pickers those fields used to be. */
+
+.cv-layer-material-row {
+  padding: 0 12px 8px;
+  border-bottom: 1px solid var(--border-tertiary);
+}
+
+.cv-material-input-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.cv-material-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-muted);
+  background-repeat: repeat;
+  background-position: top left;
+  flex-shrink: 0;
+}
+
+.cv-material-text-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-tertiary);
+  border-radius: var(--border-radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.cv-material-text-input:focus {
+  outline: none;
+  border-color: var(--border-focus);
 }
 
 /* ── Held By (Corners / Tabs) toggle ── */
@@ -385,24 +407,6 @@ body {
   background: var(--interactive-bg-subtle);
 }
 
-.cv-board-material-reveal-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.cv-board-material-reveal {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-tertiary);
-}
-
-.cv-board-material-reveal .cv-number-input {
-  width: 52px;
-}
-
 .cv-board-material-note {
   font-size: 11px;
   color: var(--text-tertiary);
@@ -492,6 +496,7 @@ body {
 
 .cv-layer {
   position: absolute;
+  
 }
 
 .cv-layer-hidden {
@@ -507,6 +512,60 @@ body {
   background: var(--color-gold-200);
   border-radius: 4px;
 }
+.cv-shape-board, .cv-shape-reveal{
+  box-shadow: 
+    inset 4px 4px 5px rgba(255, 255, 255, 0.25),
+    inset -4px -4px 5px rgba(0, 0, 0, 0.25);
+}
+
+.cv-shape-liner, .cv-shape-panel, .cv-shape-tab{
+  box-shadow: 
+    inset 2px 2px 2px rgba(255, 255, 255, 0.25),
+    inset -2px -2px 2px rgba(0, 0, 0, 0.25);
+}
+
+.cv-shape-corner:after {
+  content: "";
+  position: absolute;
+   top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    opacity: .7;
+}
+.cv-shape-corner-top-left{
+  box-shadow: 
+    inset 2px 0px 8px rgba(0, 0, 0, 1),
+    inset 0px 2px 4px rgba(255, 255, 255, 1);
+}
+.cv-shape-corner-top-left:after{
+  background-image: linear-gradient(-45deg, #ffffff60 50%, #00000000 55%)
+}
+.cv-shape-corner-top-right{
+  box-shadow: 
+    inset 2px 0px 8px rgba(0, 0, 0, 1),
+    inset 0px 2px 4px rgba(255, 255, 255, 1);
+}
+.cv-shape-corner-top-right:after{
+  background-image: linear-gradient(45deg, #ffffff60 50%, #00000000 55%)
+}
+.cv-shape-corner-bottom-left{
+  box-shadow: 
+    inset 2px 0px 8px rgba(255, 255, 255, .75),
+    inset 0px -2px 8px rgba(0, 0, 0, 1);
+}
+.cv-shape-corner-bottom-left:after{
+  background-image: linear-gradient(45deg, #00000000 45%, #ffffff60 50%)
+}
+.cv-shape-corner-bottom-right{
+  box-shadow: 
+    inset 2px 0px 8px rgba(255, 255, 255, 1),
+    inset 0px -2px 8px rgba(0, 0, 0, 1);
+}
+.cv-shape-corner-bottom-right:after{
+  background-image: linear-gradient(-45deg, #00000000 45%, #ffffff60 50%)
+}
+
 
 .cv-shape-liner {
   background: var(--color-white);
@@ -528,12 +587,15 @@ filter: blur(2px);
 
 .cv-shape-panel {
   background: var(--color-white);
+  border-radius: 2px;
 }
 
 .cv-shape-corner {
   background: var(--color-carbon-500);
+  border-radius: 2px;
 }
 
 .cv-shape-tab {
   background: var(--color-patina-150);
+  border-radius: 2px;
 }

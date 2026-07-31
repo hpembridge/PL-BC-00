@@ -42,6 +42,15 @@
   // full Liner sheet, but only Center Gap + 2in wide.
   const CENTER_EXTRA_IN = 2;
 
+  // Material swatch photos (materials-manifest.js) are shot to real-world
+  // scale at 9in x 12in — same in2px conversion as everything else here, so
+  // the repeating tile reads at true physical scale against the panels,
+  // spine, etc. This assumes every swatch photo's frame is exactly 9x12in of
+  // material with no crop/padding; CSS scales whatever the file is to this
+  // box, it doesn't need to match pixel-for-pixel.
+  const MATERIAL_SWATCH_WIN = 9;
+  const MATERIAL_SWATCH_HIN = 12;
+
   const BOARD_MATERIALS = [
     { value: 'davey', label: 'Davey Board' },
     { value: 'plastic', label: 'Plastic' },
@@ -50,14 +59,37 @@
 
   const PANEL_COUNT_OPTIONS = [1, 2, 3];
 
-  const DEFAULT_COLORS = {
+  // Every layer is now a material lookup rather than a flat color (see
+  // MATERIAL_SCOPE / state.materials below). These are background-color
+  // fallbacks only: shown before a material's typed in, and behind whatever
+  // transparency a PNG swatch has.
+  //
+  // 'board' here is the actual board substrate (the Board Outline rect,
+  // z0 in buildStage) — only visible/meaningful when a panel's Materials-
+  // panel selection is "Woodshop Component" (davey/plastic panels are fully
+  // wrapped by Cover Material, so the bare board never shows). Don't confuse
+  // it with 'interiorBoard', the rigid insert fill under Corners/Tabs.
+  const MATERIAL_FALLBACK_COLORS = {
     board: '#ffffff',
-    reveal: '#ffdb8e',
-    liner: '#ffffff',
     interiorBoard: '#eeeeee',
+    cover: '#ffdb8e',
+    treatment: '#2d2d2d', // Corners + Tabs — mutually exclusive, so they share one material.
     panel: '#ffffff',
-    corner: '#2d2d2d',
-    tab: '#a1d4e0',
+    liner: '#ffffff',
+  };
+
+  // Which MATERIALS list (materials-manifest.js) each material field's
+  // datalist pulls from. Per Healey: woodshop components are only for the
+  // main board substrate (when a panel's set to Woodshop Component) —
+  // Interior Board, Cover Material, Corners/Tabs, Wrapped Panels, and
+  // Liner/Center all share the Bookcloth list.
+  const MATERIAL_SCOPE = {
+    board: 'woodshop',
+    interiorBoard: 'bookcloth',
+    cover: 'bookcloth',
+    treatment: 'bookcloth',
+    panel: 'bookcloth',
+    liner: 'bookcloth',
   };
 
   // ── State ──
@@ -66,9 +98,12 @@
   const state = {
     vars: {}, // materialWrapIn, insertHIn, offH, offV, centerGapIn
     panelCount: 2, // 1 | 2 | 3
-    // One entry per panel: { material, revealIn, materialLinked, widthIn, widthLinked }.
-    // materialLinked/widthLinked panels move together — editing any of them
-    // updates every other currently-linked panel too.
+    // One entry per panel: { material, revealIn, materialLinked, revealLinked,
+    // widthIn, widthLinked }. materialLinked/revealLinked/widthLinked panels
+    // move together — editing any of them updates every other
+    // currently-linked panel too. revealLinked is its own independent link
+    // (Sailcloth Reveal has its own chain button, separate from the board
+    // material's) even though both start out linked together.
     panels: [],
     // How many panels (front-to-back, 0..panelCount) are Interior Boards
     // (rigid inserts held by Corners or Tabs) vs. Wrapped Panels (flat
@@ -86,7 +121,19 @@
       board: true, reveal: true,
       spine: true, treatment: true,
     },
-    colors: Object.assign({}, DEFAULT_COLORS),
+    // One entry per material field — { text, path }. `text` is exactly what
+    // the user's typed (kept even if it doesn't match anything, so the field
+    // doesn't feel like it reverts); `path` is only updated on an exact
+    // (case-insensitive) match against that field's MATERIAL_SCOPE list, and
+    // otherwise keeps showing whatever image last resolved.
+    materials: {
+      board: { text: '', path: null },
+      interiorBoard: { text: '', path: null },
+      cover: { text: '', path: null },
+      treatment: { text: '', path: null },
+      panel: { text: '', path: null },
+      liner: { text: '', path: null },
+    },
   };
 
   function seedFromCalculator() {
@@ -111,7 +158,7 @@
     for (let i = 0; i < state.panelCount; i++) {
       state.panels.push({
         material: seedMaterial, revealIn: seedReveal,
-        materialLinked: true, widthIn: seedWidth, widthLinked: true,
+        materialLinked: true, revealLinked: true, widthIn: seedWidth, widthLinked: true,
       });
     }
 
@@ -143,7 +190,7 @@
     for (let i = 0; i < n; i++) {
       panels.push(state.panels[i] || {
         material: anchor.material, revealIn: anchor.revealIn,
-        materialLinked: true, widthIn: anchor.widthIn, widthLinked: true,
+        materialLinked: true, revealLinked: true, widthIn: anchor.widthIn, widthLinked: true,
       });
     }
     state.panels = panels;
@@ -177,8 +224,8 @@
   function setPanelReveal(i, revealIn) {
     const p = state.panels[i];
     p.revealIn = revealIn;
-    if (p.materialLinked) {
-      state.panels.forEach((other, j) => { if (j !== i && other.materialLinked) other.revealIn = revealIn; });
+    if (p.revealLinked) {
+      state.panels.forEach((other, j) => { if (j !== i && other.revealLinked) other.revealIn = revealIn; });
     }
   }
 
@@ -188,7 +235,19 @@
     p.materialLinked = !wasLinked;
     if (!wasLinked) {
       const other = state.panels.find((o, j) => j !== i && o.materialLinked);
-      if (other) { p.material = other.material; p.revealIn = other.revealIn; }
+      if (other) p.material = other.material;
+    }
+  }
+
+  // Sailcloth Reveal has its own chain link, independent of the board
+  // material's — see buildSailclothRevealPanel().
+  function togglePanelRevealLink(i) {
+    const p = state.panels[i];
+    const wasLinked = p.revealLinked;
+    p.revealLinked = !wasLinked;
+    if (!wasLinked) {
+      const other = state.panels.find((o, j) => j !== i && o.revealLinked);
+      if (other) p.revealIn = other.revealIn;
     }
   }
 
@@ -252,30 +311,68 @@
     return n + 'px';
   }
 
+  // Every material field's list lives in MATERIALS (materials-manifest.js),
+  // grouped by MATERIAL_SCOPE[key] ('woodshop' | 'bookcloth').
+  function materialOptionsFor(key) {
+    return (window.MATERIALS && window.MATERIALS[MATERIAL_SCOPE[key]]) || [];
+  }
+
+  function findMaterial(key, typedName) {
+    const needle = typedName.trim().toLowerCase();
+    if (!needle) return null;
+    return materialOptionsFor(key).find((m) => m.name.toLowerCase() === needle) || null;
+  }
+
+  // Style object for whichever div(s) render a given material field —
+  // fallback background-color underneath (shown before anything's typed, and
+  // through any transparency in the swatch photo), stretched to cover once a
+  // material's resolved.
+  // 9x12in swatch, same in2px conversion as the rest of the stage — see
+  // MATERIAL_SWATCH_WIN/HIN above.
+  const MATERIAL_TILE_SIZE = px(in2px(MATERIAL_SWATCH_WIN)) + ' ' + px(in2px(MATERIAL_SWATCH_HIN));
+
+  function materialStyle(key) {
+    const m = state.materials[key];
+    const style = { backgroundColor: MATERIAL_FALLBACK_COLORS[key] };
+    if (m.path) {
+      style.backgroundImage = 'url("' + m.path + '")';
+      style.backgroundSize = MATERIAL_TILE_SIZE;
+      style.backgroundRepeat = 'repeat';
+      style.backgroundPosition = 'top left';
+    }
+    return style;
+  }
+
   // Four corner-miter triangles inside a box of size (w, h) at (x, y).
-  function addCorners(container, x, y, w, h, size, color) {
+  function addCorners(container, x, y, w, h, size, fillStyle) {
     const specs = [
-      { left: x, top: y, clip: 'polygon(0 0, 100% 0, 0 100%)' },
-      { left: x + w - size, top: y, clip: 'polygon(100% 0, 100% 100%, 0 0)' },
-      { left: x, top: y + h - size, clip: 'polygon(0 100%, 0 0, 100% 100%)' },
-      { left: x + w - size, top: y + h - size, clip: 'polygon(100% 100%, 0 100%, 100% 0)' },
+      { left: x, top: y, clip: 'polygon(0 0, 100% 0, 0 100%)', position: 'top-left' },
+      { left: x + w - size, top: y, clip: 'polygon(100% 0, 100% 100%, 0 0)', position: 'top-right' },
+      { left: x, top: y + h - size, clip: 'polygon(0 100%, 0 0, 100% 100%)', position: 'bottom-left' },
+      { left: x + w - size, top: y + h - size, clip: 'polygon(100% 100%, 0 100%, 100% 0)', position: 'bottom-right' },
     ];
     specs.forEach((spec) => {
-      const c = el('div', 'cv-layer cv-shape-corner', {
+      // Not a plain `id` — every Interior Board slot gets its own set of 4
+      // corners, and ids have to be document-unique, so this repeats per
+      // slot. Select by data-corner (and/or the matching modifier class) for
+      // your gradient overlay instead — e.g. [data-corner="top-left"] or
+      // .cv-shape-corner-top-left.
+      const c = el('div', 'cv-layer cv-shape-corner cv-shape-corner-' + spec.position, Object.assign({
         left: px(spec.left), top: px(spec.top), width: px(size), height: px(size),
-        clipPath: spec.clip, background: color,
-      });
+        clipPath: spec.clip,
+      }, fillStyle));
       c.dataset.layer = 'corner';
+      c.dataset.corner = spec.position;
       container.appendChild(c);
     });
   }
 
   // Top + bottom tab strips inside a box of size (w, h) at (x, y).
-  function addTabs(container, x, y, w, h, tabHeight, color) {
+  function addTabs(container, x, y, w, h, tabHeight, fillStyle) {
     [y, y + h - tabHeight].forEach((tabY) => {
-      const t = el('div', 'cv-layer cv-shape-tab', {
-        left: px(x), top: px(tabY), width: px(w), height: px(tabHeight), background: color,
-      });
+      const t = el('div', 'cv-layer cv-shape-tab', Object.assign({
+        left: px(x), top: px(tabY), width: px(w), height: px(tabHeight),
+      }, fillStyle));
       t.dataset.layer = 'tab';
       container.appendChild(t);
     });
@@ -295,7 +392,6 @@
   function buildStage() {
     const g = geometry();
     const v = state.vars;
-    const c = state.colors;
     const stage = document.getElementById('cv-stage');
     stage.innerHTML = '';
 
@@ -314,11 +410,14 @@
     // "Stage" = the Flat Cover Size rect, inset by materialWrap on every side.
     const stageX = wrap, stageY = wrap;
 
-    // z0 — Board Outline: every board side by side, gaps between them.
-    const boardOutline = el('div', 'cv-layer cv-shape-board', {
+    // z0 — Board Outline: every board side by side, gaps between them. The
+    // actual board substrate — only visible where nothing above it covers
+    // the panel (i.e. matters for Woodshop Component panels; Davey/Plastic
+    // are fully wrapped by Cover Material so this rarely peeks through).
+    const boardOutline = el('div', 'cv-layer cv-shape-board', Object.assign({
       left: px(stageX), top: px(stageY), width: px(flatW), height: px(flatH), overflow: 'hidden',
-      background: c.board, display: state.visible.board ? '' : 'none',
-    });
+      display: state.visible.board ? '' : 'none',
+    }, materialStyle('board')));
     boardOutline.dataset.layer = 'board';
     stage.appendChild(boardOutline);
 
@@ -343,11 +442,11 @@
       const leftReveal = in2px(g.revealInFor(gapIdx));
       const rightReveal = in2px(g.revealInFor(gapIdx + 1));
       const gapLeftEdge = stageX + in2px(g.boardXIn[gapIdx] + g.boardWIn[gapIdx]);
-      const revealEl = el('div', 'cv-layer cv-shape-reveal', {
+      const revealEl = el('div', 'cv-layer cv-shape-reveal', Object.assign({
         left: px(gapLeftEdge - leftReveal), top: px(stageY),
-        width: px(leftReveal + centerGap + rightReveal), height: px(flatH), background: c.reveal,
+        width: px(leftReveal + centerGap + rightReveal), height: px(flatH),
         display: state.visible.reveal ? '' : 'none',
-      });
+      }, materialStyle('cover')));
       revealEl.dataset.layer = 'reveal';
       stage.appendChild(revealEl);
     }
@@ -361,20 +460,77 @@
     const linerTop = stageY + offV;
     const mode = linerCenterMode();
     if (mode === 'Liner') {
-      const liner = el('div', 'cv-layer cv-shape-liner', {
-        left: px(stageX + offH), top: px(linerTop), width: px(flatW - 2 * offH), height: px(linerHeight),
-        background: c.liner,
-      });
-      liner.dataset.layer = 'liner';
-      stage.appendChild(liner);
+      const anyWoodshop = state.panels.some((p) => p.material === 'woodshop');
+      if (!anyWoodshop) {
+        const liner = el('div', 'cv-layer cv-shape-liner', Object.assign({
+          left: px(stageX + offH), top: px(linerTop), width: px(flatW - 2 * offH), height: px(linerHeight),
+        }, materialStyle('liner')));
+        liner.dataset.layer = 'liner';
+        stage.appendChild(liner);
+      } else {
+        // At least one panel is a Woodshop Component: its board is bare
+        // except for the thin cover-material Sailcloth Reveal strip at each
+        // gap it borders (see the Reveal loop above / revealInFor). The
+        // liner behind a woodshop panel only needs to back that same strip
+        // — not the whole board — so each gap's liner piece mirrors the
+        // Reveal layer's shape exactly, rather than one continuous sheet.
+        // A non-woodshop panel's revealInFor() already returns its full
+        // board width, so gaps between two non-woodshop boards still read
+        // as one continuous piece, same as before.
+        for (let gapIdx = 0; gapIdx < g.gapsCount; gapIdx++) {
+          const leftReveal = in2px(g.revealInFor(gapIdx));
+          const rightReveal = in2px(g.revealInFor(gapIdx + 1));
+          const gapLeftEdge = stageX + in2px(g.boardXIn[gapIdx] + g.boardWIn[gapIdx]);
+          const liner = el('div', 'cv-layer cv-shape-liner', Object.assign({
+            left: px(gapLeftEdge - leftReveal), top: px(linerTop),
+            width: px(leftReveal + centerGap + rightReveal), height: px(linerHeight),
+          }, materialStyle('liner')));
+          liner.dataset.layer = 'liner';
+          stage.appendChild(liner);
+        }
+
+        // The two outer faces (first panel's left edge, last panel's right
+        // edge) never border a gap, so they never get a Reveal strip
+        // either way — a non-woodshop end panel is still fully wrapped
+        // there, so it keeps the old offH-inset sheet edge; a woodshop end
+        // panel is bare board all the way out, so it gets nothing extra.
+        const lastIdx = state.panelCount - 1;
+        if (state.panels[0].material !== 'woodshop') {
+          const boundEdge = g.gapsCount > 0
+            ? stageX + in2px(g.boardXIn[0] + g.boardWIn[0]) - in2px(g.revealInFor(0))
+            : stageX + flatW - offH;
+          const left = stageX + offH;
+          const width = Math.max(0, boundEdge - left);
+          if (width > 0) {
+            const outer = el('div', 'cv-layer cv-shape-liner', Object.assign({
+              left: px(left), top: px(linerTop), width: px(width), height: px(linerHeight),
+            }, materialStyle('liner')));
+            outer.dataset.layer = 'liner';
+            stage.appendChild(outer);
+          }
+        }
+        if (lastIdx > 0 && state.panels[lastIdx].material !== 'woodshop') {
+          const lastGapIdx = g.gapsCount - 1;
+          const left = stageX + in2px(g.boardXIn[lastGapIdx] + g.boardWIn[lastGapIdx] + v.centerGapIn)
+            + in2px(g.revealInFor(lastIdx));
+          const right = stageX + flatW - offH;
+          const width = Math.max(0, right - left);
+          if (width > 0) {
+            const outer = el('div', 'cv-layer cv-shape-liner', Object.assign({
+              left: px(left), top: px(linerTop), width: px(width), height: px(linerHeight),
+            }, materialStyle('liner')));
+            outer.dataset.layer = 'liner';
+            stage.appendChild(outer);
+          }
+        }
+      }
     } else if (mode === 'Center') {
       const centerWidth = centerGap + in2px(CENTER_EXTRA_IN);
       for (let gapIdx = 0; gapIdx < g.gapsCount; gapIdx++) {
         const gapCenter = stageX + in2px(g.boardXIn[gapIdx] + g.boardWIn[gapIdx] + v.centerGapIn / 2);
-        const center = el('div', 'cv-layer cv-shape-liner', {
+        const center = el('div', 'cv-layer cv-shape-liner', Object.assign({
           left: px(gapCenter - centerWidth / 2), top: px(linerTop), width: px(centerWidth), height: px(linerHeight),
-          background: c.liner,
-        });
+        }, materialStyle('liner')));
         center.dataset.layer = 'liner';
         stage.appendChild(center);
       }
@@ -397,22 +553,22 @@
     // z4-6 — Interior Boards (+ Corners/Tabs) and Wrapped Panels, on top.
     slots.forEach((slot) => {
       if (slot.isInteriorBoard) {
-        const board = el('div', 'cv-layer cv-shape-panel', {
-          left: px(slot.x), top: px(slot.y), width: px(slot.w), height: px(insertH), background: c.interiorBoard,
-        });
+        const board = el('div', 'cv-layer cv-shape-panel', Object.assign({
+          left: px(slot.x), top: px(slot.y), width: px(slot.w), height: px(insertH),
+        }, materialStyle('interiorBoard')));
         board.dataset.layer = 'interior-board';
         stage.appendChild(board);
 
         if (state.visible.treatment && state.heldBy === 'corners') {
-          addCorners(stage, slot.x, slot.y, slot.w, insertH, cornerSize, c.corner);
+          addCorners(stage, slot.x, slot.y, slot.w, insertH, cornerSize, materialStyle('treatment'));
         }
         if (state.visible.treatment && state.heldBy === 'tabs') {
-          addTabs(stage, slot.x, slot.y, slot.w, insertH, tabHeight, c.tab);
+          addTabs(stage, slot.x, slot.y, slot.w, insertH, tabHeight, materialStyle('treatment'));
         }
       } else if (slot.isWrapped) {
-        const panel = el('div', 'cv-layer cv-shape-panel', {
-          left: px(slot.x), top: px(slot.y), width: px(slot.w), height: px(insertH), background: c.panel,
-        });
+        const panel = el('div', 'cv-layer cv-shape-panel', Object.assign({
+          left: px(slot.x), top: px(slot.y), width: px(slot.w), height: px(insertH),
+        }, materialStyle('panel')));
         panel.dataset.layer = 'panel';
         stage.appendChild(panel);
       }
@@ -497,30 +653,7 @@
     });
   }
 
-  // ── Materials panel (per-panel board material + chain link + reveal) ──
-  function revealInputFor(i) {
-    const wrap = el('div', 'cv-board-material-reveal');
-    wrap.appendChild(document.createTextNode('Sailcloth Reveal '));
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.step = '0.0625';
-    input.min = '0';
-    input.className = 'cv-number-input';
-    input.value = state.panels[i].revealIn;
-    input.dataset.panelIndex = i;
-    input.addEventListener('input', () => {
-      const n = parseFloat(input.value);
-      if (!Number.isNaN(n) && n >= 0) {
-        setPanelReveal(i, n);
-        syncLinkedDisplays('cv-board-material', i, 'revealIn');
-        buildStage();
-      }
-    });
-    wrap.appendChild(input);
-    wrap.appendChild(document.createTextNode(' in'));
-    return wrap;
-  }
-
+  // ── Materials panel (per-panel board material + chain link) ──
   function chainButton(linked, onToggle) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -553,6 +686,7 @@
       select.addEventListener('change', () => {
         setPanelMaterial(i, select.value);
         buildMaterialsPanel();
+        buildSailclothRevealPanel();
         buildStage();
       });
       row.appendChild(select);
@@ -564,13 +698,59 @@
       }));
 
       container.appendChild(row);
+    });
+  }
 
-      if (p.material === 'woodshop') {
-        const revealRow = el('div', 'cv-board-material-reveal-row');
-        revealRow.appendChild(el('span', 'cv-board-material-label'));
-        revealRow.appendChild(revealInputFor(i));
-        container.appendChild(revealRow);
-      }
+  // ── Sailcloth Reveal panel (own section, own chain link — decoupled from
+  // the board material's; per Healey, only meaningful for panels set to
+  // Woodshop Component, which show bare board except for this thin
+  // cover-material strip at each gap they border) ──
+  function buildSailclothRevealPanel() {
+    const container = document.getElementById('cv-sailcloth-reveal');
+    container.innerHTML = '';
+
+    const woodshopPanels = state.panels
+      .map((p, i) => ({ p, i }))
+      .filter(({ p }) => p.material === 'woodshop');
+
+    if (woodshopPanels.length === 0) {
+      container.appendChild(Object.assign(el('div', 'cv-board-material-note'), {
+        textContent: 'Only applies to panels set to Woodshop Component.',
+      }));
+      return;
+    }
+
+    woodshopPanels.forEach(({ p, i }) => {
+      const row = el('div', 'cv-board-material-row');
+      const label = el('span', 'cv-board-material-label');
+      label.textContent = panelDisplayLabel(i);
+      row.appendChild(label);
+
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.step = '0.0625';
+      input.min = '0';
+      input.className = 'cv-number-input';
+      input.value = p.revealIn;
+      input.dataset.panelIndex = i;
+      input.addEventListener('input', () => {
+        const n = parseFloat(input.value);
+        if (!Number.isNaN(n) && n >= 0) {
+          setPanelReveal(i, n);
+          syncLinkedDisplays('cv-sailcloth-reveal', i, 'revealIn');
+          buildStage();
+        }
+      });
+      row.appendChild(input);
+      row.appendChild(Object.assign(el('span', 'cv-var-unit'), { textContent: 'in' }));
+
+      row.appendChild(chainButton(p.revealLinked, () => {
+        togglePanelRevealLink(i);
+        buildSailclothRevealPanel();
+        buildStage();
+      }));
+
+      container.appendChild(row);
     });
   }
 
@@ -635,11 +815,11 @@
     container.appendChild(heightRow);
   }
 
-  // ── Layers panel (visibility + color) ──
+  // ── Layers panel (visibility + material) ──
   const LAYER_DEFS = [
-    { id: 'board', label: 'Board', colorKey: 'board' },
-    { id: 'reveal', label: 'Cover Material / Sailcloth Reveal', colorKey: 'reveal' },
-    { id: 'spine', label: 'Spine', colorKey: null },
+    { id: 'board', label: 'Board', materialKey: 'board' },
+    { id: 'reveal', label: 'Cover Material / Sailcloth Reveal', materialKey: 'cover' },
+    { id: 'spine', label: 'Spine' },
   ];
 
   function countButtonGroup(max, current, onSelect) {
@@ -655,14 +835,52 @@
     return group;
   }
 
-  function colorInput(value, title, onInput) {
+  // Swatch (live preview, non-interactive) + text input (with datalist
+  // autocomplete) pair for one material field. Typing an exact match (case-
+  // insensitive) against that field's MATERIAL_SCOPE list resolves the
+  // image; anything else — a typo, a partial name, an empty field — just
+  // updates the remembered text and leaves whatever image last resolved on
+  // screen (per Healey: no flicker/reset while typing).
+  function materialInput(key, titleLabel) {
+    const wrap = el('div', 'cv-material-input-group');
+
+    const swatch = el('span', 'cv-material-swatch');
+    Object.assign(swatch.style, materialStyle(key));
+
     const input = document.createElement('input');
-    input.type = 'color';
-    input.className = 'cv-layer-color-input';
-    input.title = title;
-    input.value = value;
-    input.addEventListener('input', () => onInput(input.value));
-    return input;
+    input.type = 'text';
+    input.className = 'cv-material-text-input';
+    input.placeholder = 'Material name…';
+    input.title = titleLabel + ' material';
+    input.setAttribute('list', 'cv-materials-' + MATERIAL_SCOPE[key]);
+    input.value = state.materials[key].text;
+    input.addEventListener('input', () => {
+      state.materials[key].text = input.value;
+      const match = findMaterial(key, input.value);
+      if (match) {
+        state.materials[key].path = match.path;
+        Object.assign(swatch.style, materialStyle(key));
+        buildStage();
+      }
+    });
+
+    wrap.appendChild(swatch);
+    wrap.appendChild(input);
+    return wrap;
+  }
+
+  // Label + materialInput, styled like the Materials/Insert Sizes panel rows.
+  // `standalone` adds the row's own horizontal padding — needed when it's
+  // appended straight into cv-layers-list (which has none of its own), but
+  // skipped inside boardsRow/wrappedRow/linerRow, which already pad
+  // themselves (.cv-heldby-row).
+  function materialRow(labelText, key, standalone) {
+    const row = el('div', 'cv-board-material-row' + (standalone ? ' cv-layer-material-row' : ''));
+    const label = el('span', 'cv-board-material-label');
+    label.textContent = labelText;
+    row.appendChild(label);
+    row.appendChild(materialInput(key, labelText));
+    return row;
   }
 
   function buildLayersPanel() {
@@ -685,16 +903,19 @@
       name.textContent = def.label;
       row.appendChild(name);
 
-      if (def.colorKey) {
-        row.appendChild(colorInput(state.colors[def.colorKey], def.label + ' color', (v) => {
-          state.colors[def.colorKey] = v;
-          buildStage();
-        }));
+      if (def.materialKey) {
+        const previewSwatch = el('span', 'cv-layer-swatch');
+        Object.assign(previewSwatch.style, materialStyle(def.materialKey));
+        row.appendChild(previewSwatch);
       } else {
         row.appendChild(el('span', 'cv-layer-swatch', { background: 'transparent' }));
       }
 
       list.appendChild(row);
+
+      if (def.materialKey) {
+        list.appendChild(materialRow(def.label, def.materialKey, true));
+      }
     });
 
     // ── Interior Boards: rigid inserts held by Corners or Tabs. Renamed
@@ -726,17 +947,8 @@
     });
     boardsRow.appendChild(heldBySegmented);
 
-    const boardsColorRow = el('div', 'cv-var-input-group');
-    boardsColorRow.appendChild(colorInput(state.colors.interiorBoard, 'Interior Board color', (v) => {
-      state.colors.interiorBoard = v; buildStage();
-    }));
-    boardsColorRow.appendChild(colorInput(state.colors.corner, 'Corners color', (v) => {
-      state.colors.corner = v; buildStage();
-    }));
-    boardsColorRow.appendChild(colorInput(state.colors.tab, 'Tabs color', (v) => {
-      state.colors.tab = v; buildStage();
-    }));
-    boardsRow.appendChild(boardsColorRow);
+    boardsRow.appendChild(materialRow('Interior Board', 'interiorBoard'));
+    boardsRow.appendChild(materialRow('Corners / Tabs', 'treatment'));
 
     list.appendChild(boardsRow);
 
@@ -753,9 +965,7 @@
       buildStage();
     }));
 
-    wrappedRow.appendChild(colorInput(state.colors.panel, 'Wrapped Panel color', (v) => {
-      state.colors.panel = v; buildStage();
-    }));
+    wrappedRow.appendChild(materialRow('Wrapped Panel', 'panel'));
 
     list.appendChild(wrappedRow);
 
@@ -772,9 +982,7 @@
     readonlyField.appendChild(readonlyValue);
     linerRow.appendChild(readonlyField);
 
-    linerRow.appendChild(colorInput(state.colors.liner, 'Liner/Center color', (v) => {
-      state.colors.liner = v; buildStage();
-    }));
+    linerRow.appendChild(materialRow('Liner / Center', 'liner'));
 
     list.appendChild(linerRow);
   }
@@ -805,14 +1013,32 @@
     buildStage();
     buildVarsPanel();
     buildMaterialsPanel();
+    buildSailclothRevealPanel();
     buildInsertSizesPanel();
     buildLayersPanel();
+  }
+
+  // One <datalist> per MATERIALS group (materials-manifest.js), built once —
+  // every material input's `list` attribute (see materialInput) points at
+  // 'cv-materials-' + scope.
+  function buildMaterialDatalists() {
+    Object.keys(window.MATERIALS || {}).forEach((scope) => {
+      const datalist = document.createElement('datalist');
+      datalist.id = 'cv-materials-' + scope;
+      window.MATERIALS[scope].forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = m.name;
+        datalist.appendChild(opt);
+      });
+      document.body.appendChild(datalist);
+    });
   }
 
   function init() {
     seedFromCalculator();
     document.getElementById('cv-job-label').textContent =
       '(' + state.jobNumber + ') ' + state.jobName;
+    buildMaterialDatalists();
     rebuildAll();
     initZoom();
     applyZoom();
