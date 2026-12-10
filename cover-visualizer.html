@@ -30,7 +30,7 @@
 
     <div class="cv-body">
 
-      <!-- ── LEFT: Variables (editable dimensions + board material) ── -->
+      <!-- ── LEFT: Variables, Materials, Sailcloth Reveal, Insert Sizes (incl. offsets) ── -->
       <aside class="cv-sidebar cv-sidebar-left">
 
         <div class="cv-panel">
@@ -41,6 +41,11 @@
         <div class="cv-panel">
           <div class="cv-panel-header">Materials</div>
           <div id="cv-board-material" class="cv-board-material"><!-- populated by JS --></div>
+        </div>
+
+        <div class="cv-panel">
+          <div class="cv-panel-header">Sailcloth Reveal</div>
+          <div id="cv-sailcloth-reveal" class="cv-board-material"><!-- populated by JS --></div>
         </div>
 
         <div class="cv-panel">
@@ -60,12 +65,162 @@
         </div>
         <div class="cv-stage-scroll">
           <div id="cv-stage-scale">
-            <div id="cv-stage"><!-- populated by JS --></div>
+
+            <!-- ── Cover Drawing (CAD-style flat layout) ──
+                 Static structure: defs, one <g> per layer, the overall
+                 dimensions, and the title block. cover-visualizer.js only
+                 sets geometry attributes / text, and fills the per-panel
+                 groups (one shape per panel or gap) marked "per-panel". -->
+            <svg id="cv-stage" class="cv-drawing" xmlns="http://www.w3.org/2000/svg" role="img"
+              aria-labelledby="cv-drawing-title">
+              <title id="cv-drawing-title">Flat cover layout drawing</title>
+
+              <defs>
+                <!-- Dimension arrowhead (used at both ends of a dimension line) -->
+                <marker id="cv-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8"
+                  orient="auto-start-reverse">
+                  <path class="cv-dim-arrow" d="M0,1 L10,5 L0,9 Z" />
+                </marker>
+                <!-- Light hatch: exposed cover material (reveal) -->
+                <pattern id="cv-hatch-light" width="10" height="10" patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(45)">
+                  <line class="cv-hatch-line" x1="0" y1="0" x2="0" y2="10" />
+                </pattern>
+                <!-- Spine: tight vertical rules, reads as the pressed groove -->
+                <pattern id="cv-hatch-spine" width="3" height="10" patternUnits="userSpaceOnUse">
+                  <line class="cv-hatch-line cv-hatch-line--spine" x1="1.5" y1="0" x2="1.5" y2="10" />
+                </pattern>
+                <!-- Dense hatch: corners / tabs -->
+                <pattern id="cv-hatch-dense" width="4" height="4" patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(-45)">
+                  <line class="cv-hatch-line cv-hatch-line--dense" x1="0" y1="0" x2="0" y2="4" />
+                </pattern>
+              </defs>
+
+              <rect id="cv-sheet" class="cv-sheet" x="0" y="0" />
+
+              <!-- Drawing origin: translated by JS so the material outline starts at (0,0) -->
+              <g id="cv-drawing-origin">
+
+                <!-- Layer: Material Bleed (overall cut line) -->
+                <g class="cv-layer-group" data-layer="bleed">
+                  <rect id="cv-material-outline" class="cv-line cv-line--cut" x="0" y="0" />
+                </g>
+
+                <!-- Layer: Board Outline (per-panel: one rect per board) -->
+                <g id="cv-board-group" class="cv-layer-group" data-layer="board"></g>
+
+                <!-- Layer: Cover Material Reveal (per-gap: one hatched rect per gap) -->
+                <g id="cv-reveal-group" class="cv-layer-group" data-layer="reveal"></g>
+
+                <!-- Layer: Liner / Center (derived: one liner sheet, or one strip per gap) -->
+                <g id="cv-liner-group" class="cv-layer-group" data-layer="liner"></g>
+
+                <!-- Layer: Spine (per-gap: rect filling the full Center Gap) -->
+                <g id="cv-spine-group" class="cv-layer-group" data-layer="spine"></g>
+
+                <!-- Layer: Interior Boards (per-panel: rect + part label) -->
+                <g id="cv-interior-board-group" class="cv-layer-group" data-layer="interiorBoards"></g>
+
+                <!-- Layer: Wrapped Panels (per-panel: rect + part label) -->
+                <g id="cv-wrapped-group" class="cv-layer-group" data-layer="wrapped"></g>
+
+                <!-- Layer: Lexide Panels (per-panel: rect + part label) -->
+                <g id="cv-lexide-group" class="cv-layer-group" data-layer="lexide"></g>
+
+                <!-- Layer: Corners / Tabs (per interior board: hatched shapes) -->
+                <g id="cv-treatment-group" class="cv-layer-group" data-layer="treatment"></g>
+
+                <!-- Drag layer: a part being dragged is moved here so it draws above everything -->
+                <g id="cv-drag-layer"></g>
+
+                <!-- Layer: Dimensions — overall material size -->
+                <g class="cv-layer-group" data-layer="dimensions">
+                  <g id="cv-dim-width" class="cv-dim">
+                    <line class="cv-dim-ext" data-part="ext-start" />
+                    <line class="cv-dim-ext" data-part="ext-end" />
+                    <line class="cv-dim-line" data-part="line" marker-start="url(#cv-arrow)"
+                      marker-end="url(#cv-arrow)" />
+                    <text class="cv-dim-text" data-part="text" text-anchor="middle">—</text>
+                  </g>
+                  <g id="cv-dim-height" class="cv-dim">
+                    <line class="cv-dim-ext" data-part="ext-start" />
+                    <line class="cv-dim-ext" data-part="ext-end" />
+                    <line class="cv-dim-line" data-part="line" marker-start="url(#cv-arrow)"
+                      marker-end="url(#cv-arrow)" />
+                    <text class="cv-dim-text" data-part="text" text-anchor="middle">—</text>
+                  </g>
+                </g>
+
+              </g>
+
+              <!-- Layer: Title Block (positioned by JS; 324 × 160) -->
+              <g id="cv-title-block" class="cv-layer-group cv-title-block" data-layer="titleBlock">
+                <rect class="cv-title-block__frame" x="0" y="0" width="324" height="160" />
+                <line class="cv-title-block__rule" x1="0" y1="20" x2="324" y2="20" />
+                <line class="cv-title-block__rule" x1="0" y1="40" x2="324" y2="40" />
+                <line class="cv-title-block__rule" x1="0" y1="60" x2="324" y2="60" />
+                <line class="cv-title-block__rule" x1="0" y1="80" x2="324" y2="80" />
+                <line class="cv-title-block__rule" x1="0" y1="100" x2="324" y2="100" />
+                <line class="cv-title-block__rule" x1="0" y1="120" x2="324" y2="120" />
+                <line class="cv-title-block__rule" x1="0" y1="140" x2="324" y2="140" />
+                <line class="cv-title-block__rule" x1="96" y1="20" x2="96" y2="160" />
+
+                <text class="cv-title-block__heading" x="8" y="14">COVER — FLAT LAYOUT</text>
+
+                <text class="cv-title-block__label" x="8" y="34">JOB NO.</text>
+                <text id="cv-tb-job-number" class="cv-title-block__value" x="104" y="34">—</text>
+
+                <text class="cv-title-block__label" x="8" y="54">JOB NAME</text>
+                <text id="cv-tb-job-name" class="cv-title-block__value" x="104" y="54">—</text>
+
+                <text class="cv-title-block__label" x="8" y="74">PANELS</text>
+                <text id="cv-tb-panels" class="cv-title-block__value" x="104" y="74">—</text>
+
+                <text class="cv-title-block__label" x="8" y="94">CONSTRUCTION</text>
+                <text id="cv-tb-construction" class="cv-title-block__value" x="104" y="94">—</text>
+
+                <text class="cv-title-block__label" x="8" y="114">MATERIAL SIZE</text>
+                <text id="cv-tb-material-size" class="cv-title-block__value" x="104" y="114">—</text>
+
+                <text class="cv-title-block__label" x="8" y="134">UNITS</text>
+                <text class="cv-title-block__value" x="104" y="134">Inches · not to scale</text>
+
+                <text class="cv-title-block__label" x="8" y="154">DATE</text>
+                <text id="cv-tb-date" class="cv-title-block__value" x="104" y="154">—</text>
+              </g>
+            </svg>
+            <!-- ── /Cover Drawing ── -->
+
           </div>
         </div>
+
+        <!-- ── Binding Types context bar ──
+             Which binding types' offsets apply. The drawing uses the largest
+             V and largest H offset among the checked types. Values are
+             edited in Insert Sizes → Offsets. -->
+        <div class="cv-context-bar" role="group" aria-label="Binding types that set the offsets">
+          <span class="cv-context-bar__label">Offsets from</span>
+          <label class="cv-context-bar__option">
+            <input type="checkbox" data-binding-type="interiorBoards" /> Interior Boards
+          </label>
+          <label class="cv-context-bar__option">
+            <input type="checkbox" data-binding-type="slidePocket" /> Slide Pocket
+          </label>
+          <label class="cv-context-bar__option">
+            <input type="checkbox" data-binding-type="rings" /> Rings
+          </label>
+          <label class="cv-context-bar__option">
+            <input type="checkbox" data-binding-type="screwpost" /> Screwpost
+          </label>
+          <label class="cv-context-bar__option">
+            <input type="checkbox" data-binding-type="cord" /> Cord
+          </label>
+        </div>
+        <!-- ── /Binding Types context bar ── -->
       </main>
 
-      <!-- ── RIGHT: Layers (visibility + color) ── -->
+      <!-- ── RIGHT: Layers (visibility) ── -->
       <aside class="cv-sidebar cv-sidebar-right">
         <div class="cv-panel">
           <div class="cv-panel-header">Layers</div>
@@ -82,6 +237,47 @@
   <script src="mock-data.js"></script>
   <script src="bindery-calculator.js"></script>
   <script src="cover-visualizer.js"></script>
+  <!--
+    ══ Implementation notes ══
+    Component → HTML / CSS / JS
+
+    CoverVisualizerTopbar  → .cv-topbar markup      + .cv-topbar* styles
+    VariablesPanel         → #cv-vars-list          + .cv-var-row* styles     (JS: buildVarsPanel — Panel Count, Material Wrap, Center Gap)
+    MaterialsPanel         → #cv-board-material     + .cv-board-material*     (JS: buildMaterialsPanel)
+    SailclothRevealPanel   → #cv-sailcloth-reveal   + .cv-board-material*     (JS: buildSailclothRevealPanel — woodshop panels only, own chain link)
+    InsertSizesPanel       → #cv-insert-sizes       + .cv-board-material*, .cv-panel-subheading
+                             (JS: buildInsertSizesPanel — per-panel width, shared height, per-binding-type offsets table)
+    LayersPanel            → #cv-layers-list        + .cv-layer-row, .cv-heldby-row, .cv-layer-toggle, .btn-group
+                             (JS: buildLayersPanel — visibility toggles, incl. Liner-or-Center / Corners-or-Tabs rows named
+                             after what's drawn and shown only while present; Interior Boards / Wrapped / Lexide counts)
+    CoverDrawing           → <svg id="cv-stage">    + "Cover Drawing (SVG)" section of cover-visualizer.css
+      ├ layer groups       → <g data-layer="…">     one per layer; hidden via .cv-layer-hidden
+      ├ OverallDimensions  → #cv-dim-width / #cv-dim-height (static parts; JS sets x/y + label)
+      └ TitleBlock         → #cv-title-block        static frame + text; JS sets values/position
+    ZoomControls           → .cv-zoom-controls      + .cv-zoom-* styles
+    BindingTypeContextBar  → .cv-context-bar        + .cv-context-bar* styles (JS: initBindingTypeBar)
+                             Checked types' offsets apply; effectiveOffsets() takes the largest V and H
+                             (same rule as BC largestDefinedOffset). Per-type values: Insert Sizes → Offsets (.cv-offset-row).
+
+    Line types (CSS classes on SVG shapes):
+      .cv-line--cut (material outline) · .cv-line--board · .cv-line--phantom (liner/center)
+      .cv-line--part (interior board / wrapped / lexide panel) · .cv-fill--spine (spine, full Center Gap)
+      .cv-fill--hatch-light (reveal) · .cv-fill--hatch-dense (corners / tabs)
+
+    Simulated in JS (would become Angular state / bindings):
+      - All geometry: geometry() derives board/insert/gap sizes from state; buildStage() writes
+        attributes. In Angular: computed values bound to [attr.x] etc., with @for over panels/gaps
+        for the per-panel groups (boards, reveal, liner strips, spine lines, guides, parts, corners/tabs).
+      - formatInches(): inches → shop-print fractions (nearest 1/16") — a pipe candidate.
+      - Linked (chain) panel widths / materials / sailcloth reveals (three independent links),
+        shared Interior Boards + Wrapped + Lexide count pool (clampPanelTypeCounts),
+        derived Liner/Center mode and spans (linerSpans), zoom.
+      - Part placement: state.panelTypes says which part sits in which panel position; the counts say how
+        many (syncPanelTypes keeps them in step). initPartDrag() swaps two positions on drag-and-drop —
+        in Angular, pointer handlers (or CDK drag-drop) updating that array.
+      - Seed values read once from mock-data.js / bindery-calculator.js (BC.state).
+    Note: the sidebar panels are still built by JS (pre-existing); only the drawing was moved to static markup.
+  -->
 </body>
 
 </html>

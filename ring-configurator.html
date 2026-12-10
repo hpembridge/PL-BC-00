@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        :root{
+    --vertical-inset: 24px;
+    --ring-spacing: 360px;   /* center to center, adjacent rings within a set */
+    --set-spacing: 96px;     /* center to center, last ring of a set to first ring of the next */
+    --ring-base-width: 48px;
+    --ring-height: 8.4px;
+    --ring-width: 60px;
+}
+
+body{
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+#ring-base{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--vertical-inset) 0px;
+    /* spacing is measured ring center to ring center, so subtract one ring height to get the edge gap */
+    gap: calc(var(--set-spacing) - var(--ring-height));
+
+    width: var(--ring-base-width);
+
+    background: #000000;
+    border-radius: 16px;
+
+    flex: none;
+    order: 0;
+    flex-grow: 0;
+}
+
+.ring-set{
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--ring-spacing) - var(--ring-height));
+}
+
+.ring{
+    display: flex;
+    flex-direction: row;
+    padding: 0px;
+    gap: 10px;
+
+    width: var(--ring-width);
+    height: var(--ring-height);
+
+    background: #1D1D1D;
+    border-radius: 10px;
+
+    flex: none;
+    order: 0;
+    flex-grow: 0;
+}
+
+
+/* Ring Controls */
+.ring-controls{
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-right: 48px;
+    font-family: system-ui, sans-serif;
+    font-size: 14px;
+}
+
+.ring-controls__field{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.ring-controls__label{
+    display: flex;
+    flex-direction: column;
+    white-space: nowrap;
+}
+
+.ring-controls__hint{
+    font-size: 12px;
+    color: #6B6B6B;
+}
+
+/* Scrub handle: drag a label left/right to change its input */
+.scrub-handle{
+    cursor: ew-resize;
+    user-select: none;
+    touch-action: none;
+}
+
+.scrub-handle.is-scrubbing{
+    color: #000000;
+}
+
+/* Stepper (number input with custom -/+ buttons) */
+.stepper{
+    display: inline-flex;
+    align-items: stretch;
+    height: 32px;
+    border: 1px solid #C4C4C4;
+    border-radius: 8px;
+    background: #FFFFFF;
+    overflow: hidden;
+}
+
+.stepper:focus-within{
+    border-color: #1D1D1D;
+    box-shadow: 0 0 0 2px rgba(29, 29, 29, 0.15);
+}
+
+.stepper__input{
+    width: 72px;
+    padding: 0 4px;
+    border: none;
+    border-left: 1px solid #E2E2E2;
+    border-right: 1px solid #E2E2E2;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    background: transparent;
+    color: #1D1D1D;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.stepper__input:focus{
+    outline: none;
+}
+
+/* Hide native spinners — replaced by .stepper__button */
+.stepper__input::-webkit-outer-spin-button,
+.stepper__input::-webkit-inner-spin-button{
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.stepper__button{
+    width: 32px;
+    user-select: none;
+    touch-action: none;
+    padding: 0;
+    border: none;
+    background: #F5F5F5;
+    color: #1D1D1D;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.stepper__button:hover{
+    background: #E8E8E8;
+}
+
+.stepper__button:active{
+    background: #DADADA;
+}
+
+.stepper__button:focus-visible{
+    outline: 2px solid #1D1D1D;
+    outline-offset: -2px;
+}
+
+    </style>
+</head>
+
+<body>
+    <!-- Ring Controls -->
+    <!-- name = JS variable to update, data-css-var = :root variable to update, data-rerender = rebuild rings on change -->
+    <!-- Measurement inputs are entered in inches and converted to px (PX_PER_INCH) for the JS and CSS variables -->
+    <!-- data-increment = amount the stepper buttons / arrow keys add or subtract (1/16" for measurements) -->
+    <form id="ring-controls" class="ring-controls">
+        <div class="ring-controls__field">
+            <label class="ring-controls__label scrub-handle" for="ringSetCount">Ring sets</label>
+            <div class="stepper">
+                <button class="stepper__button" type="button" data-step-direction="-1" aria-label="Decrease ring sets">&minus;</button>
+                <input class="stepper__input" type="number" id="ringSetCount" name="ringSetCount" value="1" min="1" step="1" data-rerender data-increment="1">
+                <button class="stepper__button" type="button" data-step-direction="1" aria-label="Increase ring sets">+</button>
+            </div>
+        </div>
+        <div class="ring-controls__field">
+            <label class="ring-controls__label scrub-handle" for="ringCountPerSet">Rings per set</label>
+            <div class="stepper">
+                <button class="stepper__button" type="button" data-step-direction="-1" aria-label="Decrease rings per set">&minus;</button>
+                <input class="stepper__input" type="number" id="ringCountPerSet" name="ringCountPerSet" value="3" min="1" step="1" data-rerender data-increment="1">
+                <button class="stepper__button" type="button" data-step-direction="1" aria-label="Increase rings per set">+</button>
+            </div>
+        </div>
+        <div class="ring-controls__field">
+            <label class="ring-controls__label scrub-handle" for="verticalInset">Vertical inset (in)</label>
+            <div class="stepper">
+                <button class="stepper__button" type="button" data-step-direction="-1" aria-label="Decrease vertical inset">&minus;</button>
+                <input class="stepper__input" type="number" id="verticalInset" name="verticalInset" value="0.25" min="0" step="any" data-css-var="--vertical-inset" data-increment="0.0625">
+                <button class="stepper__button" type="button" data-step-direction="1" aria-label="Increase vertical inset">+</button>
+            </div>
+        </div>
+        <div class="ring-controls__field">
+            <label class="ring-controls__label scrub-handle" for="ringSpacing">
+                Ring spacing (in)
+                <span class="ring-controls__hint">Center to center, within a set</span>
+            </label>
+            <div class="stepper">
+                <button class="stepper__button" type="button" data-step-direction="-1" aria-label="Decrease ring spacing">&minus;</button>
+                <input class="stepper__input" type="number" id="ringSpacing" name="ringSpacing" value="3.75" min="0" step="any" data-css-var="--ring-spacing" data-increment="0.0625">
+                <button class="stepper__button" type="button" data-step-direction="1" aria-label="Increase ring spacing">+</button>
+            </div>
+        </div>
+        <div class="ring-controls__field">
+            <label class="ring-controls__label scrub-handle" for="setSpacing">
+                Set spacing (in)
+                <span class="ring-controls__hint">Center to center, between sets</span>
+            </label>
+            <div class="stepper">
+                <button class="stepper__button" type="button" data-step-direction="-1" aria-label="Decrease set spacing">&minus;</button>
+                <input class="stepper__input" type="number" id="setSpacing" name="setSpacing" value="1" min="0" step="any" data-css-var="--set-spacing" data-increment="0.0625">
+                <button class="stepper__button" type="button" data-step-direction="1" aria-label="Increase set spacing">+</button>
+            </div>
+        </div>
+        <div class="ring-controls__field">
+            <label class="ring-controls__label scrub-handle" for="ringBaseWidth">Ring base width (in)</label>
+            <div class="stepper">
+                <button class="stepper__button" type="button" data-step-direction="-1" aria-label="Decrease ring base width">&minus;</button>
+                <input class="stepper__input" type="number" id="ringBaseWidth" name="ringBaseWidth" value="0.5" min="0" step="any" data-css-var="--ring-base-width" data-increment="0.0625">
+                <button class="stepper__button" type="button" data-step-direction="1" aria-label="Increase ring base width">+</button>
+            </div>
+        </div>
+        <div class="ring-controls__field">
+            <label class="ring-controls__label scrub-handle" for="ringHeight">Ring height (in)</label>
+            <div class="stepper">
+                <button class="stepper__button" type="button" data-step-direction="-1" aria-label="Decrease ring height">&minus;</button>
+                <input class="stepper__input" type="number" id="ringHeight" name="ringHeight" value="0.0875" min="0" step="any" data-css-var="--ring-height" data-increment="0.0625">
+                <button class="stepper__button" type="button" data-step-direction="1" aria-label="Increase ring height">+</button>
+            </div>
+        </div>
+        <div class="ring-controls__field">
+            <label class="ring-controls__label scrub-handle" for="ringWidth">Ring width (in)</label>
+            <div class="stepper">
+                <button class="stepper__button" type="button" data-step-direction="-1" aria-label="Decrease ring width">&minus;</button>
+                <input class="stepper__input" type="number" id="ringWidth" name="ringWidth" value="0.625" min="0" step="any" data-css-var="--ring-width" data-increment="0.0625">
+                <button class="stepper__button" type="button" data-step-direction="1" aria-label="Increase ring width">+</button>
+            </div>
+        </div>
+    </form>
+    <!-- /Ring Controls -->
+
+    <!-- Ring Base -->
+    <div id="ring-base">
+
+    </div>
+    <!-- /Ring Base -->
+
+    <!--
+    Implementation notes
+    - RingControls   -> <form class="ring-controls"> markup + .ring-controls styles
+    - Stepper        -> .stepper markup (one per field) + .stepper / .stepper__button / .stepper__input styles
+    - RingBase       -> #ring-base markup + #ring-base styles; contains .ring-set > .ring (rendered by renderRings())
+    Layout model: rings within a set are spaced by --ring-spacing and sets by --set-spacing, both measured
+    ring center to ring center. CSS subtracts --ring-height to get the edge-to-edge gap.
+    Simulated in JS (would become Angular state/events):
+    - input handler: inches -> px, updates JS vars + :root CSS vars
+    - stepInput(): -/+ buttons and arrow keys snap to 1/16" (data-increment)
+    - press-and-hold on -/+ repeats (pointerdown + timers); dragging a .scrub-handle label left/right steps the value
+      -> likely a reusable stepper/scrub directive
+    - renderRings(): rebuilds sets/rings from the two counts -> becomes an @for over sets and rings
+    -->
+</body>
+
+<script>
+
+var ringSetCount = 1
+var ringCountPerSet = 3
+
+var verticalInset = 24;
+var ringSpacing = 360;   // center to center, within a set
+var setSpacing = 96;     // center to center, last ring of a set to first ring of the next
+var ringBaseWidth = 48;
+var ringHeight = 8.4;
+var ringWidth = 60;
+
+//document.documentElement.style.setProperty('--your-variable-name', 'new-value');
+
+// CSS reference pixel: 1in = 96px
+const PX_PER_INCH = 96
+
+const ringBase = document.getElementById("ring-base")
+const root = document.documentElement
+const ringControls = document.getElementById("ring-controls")
+
+function renderRings() {
+    ringBase.replaceChildren();
+
+    for (let i = 1; i <= ringSetCount; i++) {
+        const ringSet = document.createElement('div');
+        ringSet.className = 'ring-set';
+
+        for (let j = 1; j <= ringCountPerSet; j++) {
+            const ring = document.createElement('div');
+            ring.className = 'ring';
+            ringSet.appendChild(ring);
+        }
+
+        ringBase.appendChild(ringSet);
+    }
+}
+
+// Each input updates the JS var named in its `name` attribute (top-level vars live on window),
+// sets its :root CSS variable if it has data-css-var, and rebuilds the rings if it has data-rerender.
+ringControls.addEventListener('input', (event) => {
+    const input = event.target;
+    const value = parseFloat(input.value);
+    if (Number.isNaN(value)) return;
+
+    if (input.dataset.cssVar) {
+        // Measurement input: value is in inches, store and apply as px
+        const px = value * PX_PER_INCH;
+        window[input.name] = px;
+        root.style.setProperty(input.dataset.cssVar, px + 'px');
+    } else {
+        // Count input: store as-is
+        window[input.name] = value;
+    }
+
+    if ('rerender' in input.dataset) {
+        renderRings();
+    }
+});
+
+ringControls.addEventListener('submit', (event) => event.preventDefault());
+
+// Stepper: move the input to the next/previous multiple of data-increment
+// (e.g. 0.0875 steps up to 0.125, down to 0.0625), then fire 'input' so the handler above runs.
+function stepInput(input, direction) {
+    const increment = parseFloat(input.dataset.increment);
+    const min = input.min === '' ? -Infinity : parseFloat(input.min);
+    const current = parseFloat(input.value) || 0;
+
+    const steps = current / increment;
+    const nextStep = direction > 0
+        ? Math.floor(steps + 1e-9) + 1
+        : Math.ceil(steps - 1e-9) - 1;
+    const next = Math.max(min, nextStep * increment);
+
+    input.value = parseFloat(next.toFixed(4));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+// -/+ buttons: press steps once; holding repeats after a short delay, then speeds up
+const HOLD_DELAY_MS = 400;
+const HOLD_REPEAT_MS = 80;
+const HOLD_FAST_REPEAT_MS = 30;
+const HOLD_FAST_AFTER_STEPS = 10;
+
+let holdTimer = null;
+
+function stopHold() {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+}
+
+ringControls.addEventListener('pointerdown', (event) => {
+    const button = event.target.closest('.stepper__button');
+    if (!button || event.button !== 0) return;
+
+    event.preventDefault();
+    const input = button.closest('.stepper').querySelector('.stepper__input');
+    const direction = parseInt(button.dataset.stepDirection, 10);
+    let repeats = 0;
+
+    stepInput(input, direction);
+
+    const repeat = () => {
+        stepInput(input, direction);
+        repeats++;
+        holdTimer = setTimeout(repeat, repeats > HOLD_FAST_AFTER_STEPS ? HOLD_FAST_REPEAT_MS : HOLD_REPEAT_MS);
+    };
+    holdTimer = setTimeout(repeat, HOLD_DELAY_MS);
+
+    button.setPointerCapture(event.pointerId);
+});
+
+ringControls.addEventListener('pointerup', stopHold);
+ringControls.addEventListener('pointercancel', stopHold);
+
+// Keyboard activation of a -/+ button (Enter/Space) fires click with detail 0; pointer clicks are handled above
+ringControls.addEventListener('click', (event) => {
+    const button = event.target.closest('.stepper__button');
+    if (!button || event.detail !== 0) return;
+
+    const input = button.closest('.stepper').querySelector('.stepper__input');
+    stepInput(input, parseInt(button.dataset.stepDirection, 10));
+});
+
+// Scrub: drag a label left/right; every SCRUB_PX_PER_STEP of movement is one step
+const SCRUB_PX_PER_STEP = 6;
+
+ringControls.addEventListener('pointerdown', (event) => {
+    const handle = event.target.closest('.scrub-handle');
+    if (!handle || event.button !== 0) return;
+
+    const input = document.getElementById(handle.htmlFor);
+    const startX = event.clientX;
+    let appliedSteps = 0;
+    let didScrub = false;
+
+    handle.setPointerCapture(event.pointerId);
+
+    const onMove = (moveEvent) => {
+        const steps = Math.trunc((moveEvent.clientX - startX) / SCRUB_PX_PER_STEP);
+        while (appliedSteps !== steps) {
+            const direction = steps > appliedSteps ? 1 : -1;
+            stepInput(input, direction);
+            appliedSteps += direction;
+            didScrub = true;
+            handle.classList.add('is-scrubbing');
+        }
+    };
+
+    const onEnd = () => {
+        handle.removeEventListener('pointermove', onMove);
+        handle.classList.remove('is-scrubbing');
+        // A drag shouldn't also count as a label click (which would focus the input)
+        if (didScrub) {
+            const cancelClick = (clickEvent) => clickEvent.preventDefault();
+            handle.addEventListener('click', cancelClick, { once: true, capture: true });
+            setTimeout(() => handle.removeEventListener('click', cancelClick, { capture: true }), 0);
+        }
+    };
+
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onEnd, { once: true });
+    handle.addEventListener('pointercancel', onEnd, { once: true });
+});
+
+// Arrow keys use the same increment as the buttons
+ringControls.addEventListener('keydown', (event) => {
+    if (!event.target.matches('.stepper__input')) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+
+    event.preventDefault();
+    stepInput(event.target, event.key === 'ArrowUp' ? 1 : -1);
+});
+
+renderRings();
+</script>
+
+</html>

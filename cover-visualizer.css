@@ -1,7 +1,8 @@
 /* ── Cover Visualizer ──
-   Standalone experiment — visualizes the flat cover construction (board,
+   Standalone experiment — draws the flat cover construction (board,
    sailcloth reveal, liner, spine, wrapped panels/corners/tabs) described in
-   the Figma "Full Wrap Material Size" frame, driven by the same
+   the Figma "Full Wrap Material Size" frame as a CAD-style SVG line drawing,
+   driven by the same
    mock-data.js / bindery-calculator.js state the rest of PL-BC-00 uses. */
 
 * {
@@ -144,39 +145,14 @@ body {
   cursor: pointer;
 }
 
-.cv-layer-swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  border: 1px solid var(--border-default);
-  flex-shrink: 0;
-}
-
-.cv-layer-color-input {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--border-default);
-  border-radius: 5px;
-  padding: 0;
-  background: none;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.cv-layer-color-input::-webkit-color-swatch-wrapper {
-  padding: 2px;
-}
-
-.cv-layer-color-input::-webkit-color-swatch {
-  border: none;
-  border-radius: 3px;
-}
-
 .cv-layer-name {
   flex: 1;
 }
+
+.cv-layer-name--strong {
+  font-weight: 600;
+}
+
 
 .cv-layer-note {
   font-size: 10px;
@@ -224,24 +200,6 @@ body {
   color: var(--color-white);
 }
 
-/* ── Read-only display field (e.g. the derived Liner/Center indicator) ── */
-
-.readonly-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.readonly-value {
-  font-size: 12px;
-  color: var(--text-primary);
-  padding: 6px 10px;
-  background: var(--bg-muted);
-  border-radius: var(--border-radius-sm);
-  border: 1px solid var(--border-tertiary);
-  width: fit-content;
-}
-
 /* ── Variables readout ── */
 
 .cv-vars-list {
@@ -261,6 +219,12 @@ body {
 
 .cv-var-row:last-child {
   border-bottom: none;
+}
+
+.cv-var-row--stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .cv-var-name {
@@ -403,10 +367,66 @@ body {
   width: 52px;
 }
 
+.cv-panel-subheading {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding-top: 8px;
+  border-top: 1px solid var(--border-tertiary);
+}
+
 .cv-board-material-note {
   font-size: 11px;
   color: var(--text-tertiary);
   font-style: italic;
+}
+
+/* ── Offsets table (Insert Sizes) ── */
+
+.cv-offset-row--inactive {
+  opacity: 0.45;
+}
+
+/* ── Binding Types context bar (bottom-center of the stage) ── */
+
+.cv-context-bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  width: max-content; /* shrink-to-fit would otherwise cap it at half the stage (left: 50%) */
+  max-width: calc(100% - 32px);
+  padding: 8px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-tertiary);
+  border-radius: var(--border-radius-lg);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
+  font-size: var(--fontsize-body-sm);
+}
+
+.cv-context-bar__label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.cv-context-bar__option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cv-context-bar__option input[type="checkbox"] {
+  accent-color: var(--interactive-default);
+  cursor: pointer;
 }
 
 /* ── Stage viewport ── */
@@ -474,12 +494,12 @@ body {
   overflow: auto;
   display: flex;
   align-items: flex-start;
-  justify-content: center;
-  padding: 48px;
+  /* "safe" keeps a drawing wider than the viewport scrollable from its left edge */
+  justify-content: safe center;
+  padding: 48px 48px 96px; /* extra bottom room so the context bar never covers the drawing */
 }
 
 #cv-stage-scale {
-  transform-origin: top center;
   flex-shrink: 0;
 }
 
@@ -488,58 +508,167 @@ body {
 
 }
 
-/* ── Layer shape primitives (sized/positioned inline via JS) ── */
+/* ── Cover Drawing (SVG) ──
+   CAD-style line drawing. One line type per layer, no material fills:
+     cut line (heavy solid)   → Material Bleed / overall material outline
+     object line (solid)      → Board Outline, Interior Boards, Wrapped / Lexide Panels
+     phantom line             → Liner / Center
+     vertical rules + outline → Spine (full Center Gap width)
+     light hatch              → exposed Cover Material Reveal
+     dense hatch + outline    → Corners / Tabs
+   Opaque parts (boards, liner, panels) use the sheet color as their fill so
+   they hide whatever sits beneath them, like hidden-line removal. */
 
-.cv-layer {
-  position: absolute;
+.cv-drawing {
+  display: block;
+  font-family: var(--font-family-mono);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
+}
+
+.cv-sheet {
+  fill: var(--bg-surface);
+  stroke: var(--border-tertiary);
+  stroke-width: 1;
 }
 
 .cv-layer-hidden {
-  display: none !important;
+  display: none;
 }
 
-.cv-shape-bleed {
+/* Line types */
+
+.cv-line {
+  fill: none;
+  stroke: var(--text-primary);
+  stroke-width: 1;
 }
 
-.cv-shape-board {
-  background: var(--color-white);
-  border-radius: 4px;
+.cv-line--cut {
+  stroke-width: 2;
 }
 
-.cv-shape-insert-guide {
-  background: rgb(0 0 0 / 0.02);
+.cv-line--board {
+  fill: var(--bg-surface);
+  stroke-width: 1.25;
 }
 
-.cv-shape-reveal {
-  background: var(--color-gold-200);
+.cv-line--phantom {
+  fill: var(--bg-surface);
+  stroke: var(--text-secondary);
+  stroke-width: 0.75;
+  stroke-dasharray: 14 3 3 3 3 3;
 }
 
-.cv-shape-liner {
-  background: var(--color-white);
+.cv-fill--spine {
+  fill: url(#cv-hatch-spine);
+  stroke: var(--text-primary);
+  stroke-width: 0.75;
 }
 
-/* Not a material of its own — the cover material (Reveal layer, directly
-   beneath) pressed into a groove down the spine, so it's shaded to read as
-   embossed/debossed rather than filled with a flat color. */
-.cv-shape-spine {
-  box-shadow: 0px 0px 16px rgba(255, 255, 255, 0.195);
-  background: linear-gradient(
-  to left,
-  #00000020,
-  #00000000 80%,
-  #00000020
-);
-filter: blur(2px);
+.cv-line--part {
+  fill: var(--bg-surface);
 }
 
-.cv-shape-panel {
-  background: var(--color-white);
+/* Hatch fills */
+
+.cv-hatch-line {
+  stroke: var(--text-tertiary);
+  stroke-width: 0.75;
 }
 
-.cv-shape-corner {
-  background: var(--color-carbon-500);
+.cv-hatch-line--spine {
+  stroke-width: 0.5;
 }
 
-.cv-shape-tab {
-  background: var(--color-patina-150);
+.cv-hatch-line--dense {
+  stroke: var(--text-secondary);
+}
+
+.cv-fill--hatch-light {
+  fill: url(#cv-hatch-light);
+  stroke: none;
+}
+
+.cv-fill--hatch-dense {
+  fill: url(#cv-hatch-dense);
+  stroke: var(--text-primary);
+  stroke-width: 1;
+}
+
+/* Drag-and-drop (rearranging Interior Boards / Wrapped / Lexide Panels) */
+
+.cv-part {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.cv-drawing--dragging,
+.cv-drawing--dragging .cv-part {
+  cursor: grabbing;
+}
+
+.cv-part--dragging {
+  opacity: 0.7;
+}
+
+.cv-line--board.cv-drop-target {
+  stroke: var(--interactive-default);
+  stroke-width: 2.5;
+}
+
+/* Part labels (inside Interior Boards / Wrapped / Lexide Panels) */
+
+.cv-part-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  fill: var(--text-tertiary);
+}
+
+/* Dimensions */
+
+.cv-dim-ext,
+.cv-dim-line {
+  stroke: var(--text-secondary);
+  stroke-width: 0.75;
+}
+
+.cv-dim-arrow {
+  fill: var(--text-secondary);
+}
+
+.cv-dim-text {
+  font-size: 12px;
+  fill: var(--text-primary);
+}
+
+/* Title block */
+
+.cv-title-block__frame {
+  fill: var(--bg-surface);
+  stroke: var(--text-primary);
+  stroke-width: 1.25;
+}
+
+.cv-title-block__rule {
+  stroke: var(--text-primary);
+  stroke-width: 0.5;
+}
+
+.cv-title-block__heading {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  fill: var(--text-primary);
+}
+
+.cv-title-block__label {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  fill: var(--text-tertiary);
+}
+
+.cv-title-block__value {
+  font-size: 11px;
+  fill: var(--text-primary);
 }
